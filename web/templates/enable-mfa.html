@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enable MFA - Privinux</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <a href="/" class="logo">Privinux</a>
+            <nav class="nav-links">
+                <a href="/profile">Dashboard</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <h1>Enable Multi-Factor Authentication</h1>
+                <p>Add an extra layer of security to your account with TOTP-based MFA.</p>
+
+                {{if .Error}}
+                <div class="alert alert-error">{{.Error}}</div>
+                {{end}}
+
+                {{if .Success}}
+                <div class="alert alert-success">{{.Success}}</div>
+                {{end}}
+
+                {{if .Secret}}
+                <div class="alert alert-success">
+                    <h3>Setup Instructions:</h3>
+                    <ol>
+                        <li>Install an authenticator app (Google Authenticator, Authy, etc.)</li>
+                        <li>Scan this QR code or enter the secret manually:</li>
+                        <li><strong>Secret: {{.Secret}}</strong></li>
+                        <li>Enter the 6-digit code from your app below</li>
+                    </ol>
+                </div>
+
+                <form action="/verify-mfa" method="post">
+                    <input type="hidden" name="secret" value="{{.Secret}}">
+                    <div class="form-group">
+                        <label for="code">Verification Code</label>
+                        <input type="text" id="code" name="code" placeholder="Enter 6-digit code" maxlength="6" required>
+                    </div>
+                    <button type="submit" class="btn">Verify & Enable MFA</button>
+                </form>
+                {{else}}
+                <form action="/enable-mfa" method="post">
+                    <button type="submit" class="btn">Generate MFA Secret</button>
+                </form>
+                {{end}}
+
+                <div class="links">
+                    <a href="/profile">← Back to Dashboard</a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 Privinux. Linux-native Identity and Access Management.</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

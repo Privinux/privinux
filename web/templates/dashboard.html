@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Privinux</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <a href="/" class="logo">Privinux</a>
+            <nav class="nav-links">
+                <a href="/dashboard">Dashboard</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            <h1>Welcome to Your Dashboard</h1>
+            <p>You are successfully logged in to Privinux!</p>
+
+            <div class="features">
+                <div class="feature-card">
+                    <h3>SSH Certificates</h3>
+                    <p>Request and manage SSH certificates for secure access</p>
+                    <a href="/ssh-cert" class="btn">Request SSH Cert</a>
+                </div>
+                <div class="feature-card">
+                    <h3>Multi-Factor Authentication</h3>
+                    <p>Enable MFA for enhanced security</p>
+                    <a href="/enable-mfa" class="btn">Enable MFA</a>
+                </div>
+                <div class="feature-card">
+                    <h3>Role Management</h3>
+                    <p>Manage your roles and permissions</p>
+                    <a href="/roles" class="btn">View Roles</a>
+                </div>
+                <div class="feature-card">
+                    <h3>Audit Logs</h3>
+                    <p>View your activity logs</p>
+                    <a href="/audit" class="btn">View Logs</a>
+                </div>
+                <div class="feature-card">
+                    <h3>Edit Profile</h3>
+                    <p>Update your account information</p>
+                    <a href="/profile/edit" class="btn">Edit Profile</a>
+                </div>
+                <div class="feature-card">
+                    <h3>Admin Panel</h3>
+                    <p>User management and system administration</p>
+                    <a href="/admin/users" class="btn">Admin Panel</a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 Privinux. Linux-native Identity and Access Management.</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
