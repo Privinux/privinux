@@ -34,7 +34,7 @@ func GenerateJWT(userID, username string) (string, error) {
 		UserID:   userID,
 		Username: username,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(TokenLifetime)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}
@@ -58,8 +58,11 @@ func ValidateJWT(tokenString string) (*Claims, error) {
 // CookieName is the name of the session cookie that carries the JWT (web flow and SPA).
 const CookieName = "token"
 
-// TokenLifetime matches the JWT expiry set in GenerateJWT.
-const TokenLifetime = 24 * time.Hour
+// TokenLifetime is the JWT expiry and the session cookie lifetime. It matches
+// the one-hour cookie the web sign-in has always set. Logout only clears the
+// cookie: tokens are not revoked server-side, so a copied token stays valid
+// until this time has passed.
+const TokenLifetime = time.Hour
 
 // TokenFromRequest returns the JWT from the Authorization bearer header, or, if that
 // header is absent, from the session cookie. It returns "" if neither is present.
