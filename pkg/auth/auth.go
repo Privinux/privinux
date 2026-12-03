@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -116,27 +115,4 @@ func ClearAuthCookie(w http.ResponseWriter, r *http.Request) {
 		Secure:   IsSecureRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
-}
-
-func AuthMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		token, err := c.Cookie(CookieName)
-		if err != nil {
-			c.Redirect(http.StatusSeeOther, "/login")
-			c.Abort()
-			return
-		}
-
-		claims, err := ValidateJWT(token)
-		if err != nil {
-			c.Redirect(http.StatusSeeOther, "/login")
-			c.Abort()
-			return
-		}
-
-		// Set user claims in context
-		c.Set("user_id", claims.UserID)
-		c.Set("username", claims.Username)
-		c.Next()
-	}
 }

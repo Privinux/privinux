@@ -24,17 +24,12 @@ Privinux is a modern IAM and PAM platform designed specifically for Linux-first 
 
 ## Web UI
 
-Privinux features a modern, responsive web interface designed for enterprise use. Access it at:
+The web UI is a React app in `frontend/`. The Go server only serves the API under `/api`.
 
-- **Homepage**: http://localhost:8080/
-- **Login**: http://localhost:8080/login
-- **Registration**: http://localhost:8080/register
-
-The UI includes:
-- Professional landing page with feature highlights
-- Secure login and registration forms
-- Responsive design for mobile and desktop
-- Client-side form validation and UX enhancements
+1. `cd frontend`
+2. `npm install`
+3. `npm run dev`
+4. Open http://localhost:5173 (the dev server proxies `/api` to the Go server on port 8080)
 
 ## API
 
