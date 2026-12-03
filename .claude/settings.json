@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(go build *)",
+      "Bash(go test *)",
+      "Bash(go vet *)",
+      "Bash(gofmt *)",
+      "Bash(npm run typecheck)",
+      "Bash(npm test)",
+      "Bash(npm run build)",
+      "Bash(gh issue view *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "PowerShell(go build *)",
+      "PowerShell(go test *)",
+      "PowerShell(go vet *)",
+      "PowerShell(gofmt *)",
+      "PowerShell(npm run typecheck)",
+      "PowerShell(npm test)",
+      "PowerShell(npm run build)",
+      "PowerShell(gh issue view *)",
+      "PowerShell(gh pr view *)",
+      "PowerShell(gh pr checks *)"
+    ],
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh issue close *)",
+      "Bash(gh repo delete *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push origin main*)",
+      "Bash(git push origin HEAD:main*)",
+      "Bash(git reset --hard *)",
+      "PowerShell(gh pr merge *)",
+      "PowerShell(gh issue close *)",
+      "PowerShell(gh repo delete *)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(git push origin main*)",
+      "PowerShell(git push origin HEAD:main*)",
+      "PowerShell(git reset --hard *)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/cookies.txt)"
+    ]
+  }
+}

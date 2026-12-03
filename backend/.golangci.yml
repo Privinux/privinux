@@ -1,0 +1,31 @@
+version: "2"
+
+linters:
+  default: standard
+  exclusions:
+    # Baseline of findings that predate the lint gate, tracked in issue #52.
+    # Delete each rule in the PR that fixes it. Do not add new rules here to silence new code.
+    rules:
+      - path: internal/sshca/sshca\.go
+        linters: [ineffassign, staticcheck]
+        text: (ineffectual assignment to err|SA4006)
+      - path: internal/api/handlers/(handlers|mfa|roles|ssh)\.go
+        linters: [errcheck]
+        text: Encoder\)\.Encode
+      - path: internal/cli/admin\.go
+        linters: [errcheck]
+        text: fmt\.Fprintf
+      - path: internal/db/oracle_stub\.go
+        linters: [staticcheck]
+        text: ST1005
+      - path: internal/api/handlers/handlers_test\.go
+        linters: [errcheck]
+        text: Association\)\.Append
+      - path: internal/(api/handlers/handlers|api/middleware/middleware|cli/admin)_test\.go
+        linters: [errcheck]
+        text: sqlDB\.Close
+
+issues:
+  # Report every finding; the defaults hide repeats of the same message.
+  max-issues-per-linter: 0
+  max-same-issues: 0

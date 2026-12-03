@@ -5,7 +5,7 @@ import { PageHeader } from "~/components/page-header";
 import { Panel } from "~/components/panel";
 import { toast } from "~/components/toast";
 import { api } from "~/lib/api";
-import { useUser } from "~/lib/use-user";
+import { useUser } from "~/hooks/use-user";
 import type { Route } from "./+types/route";
 
 export const meta: Route.MetaFunction = () => [{ title: "Profile · Privinux" }];

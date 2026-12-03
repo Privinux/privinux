@@ -3,7 +3,7 @@ import { Badge } from "~/components/badge";
 import { LinkButton } from "~/components/button";
 import { PageHeader } from "~/components/page-header";
 import { Panel } from "~/components/panel";
-import { useUser } from "~/lib/use-user";
+import { useUser } from "~/hooks/use-user";
 import type { Route } from "./+types/route";
 
 export const meta: Route.MetaFunction = () => [{ title: "Overview · Privinux" }];

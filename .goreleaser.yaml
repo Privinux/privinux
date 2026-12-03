@@ -1,0 +1,32 @@
+version: 2
+
+project_name: privinux
+
+builds:
+  - id: privinux
+    dir: backend
+    main: ./cmd/privinux
+    binary: privinux
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w"]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+# release-please writes CHANGELOG.md and creates the GitHub release; GoReleaser only attaches files.
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing

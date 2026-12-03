@@ -32,5 +32,21 @@ go.work.sum
 # .vscode/
 # Build output and local test artifacts
 /privinux
-/privinux.exe
+/backend/privinux
+/dist/
 cookies.txt
+
+# AI assistant tooling. Third-party skills and personal settings stay on each machine.
+# Shared agent instructions are committed: CLAUDE.md files, AGENTS.md,
+# .claude/settings.json and the project skills listed below.
+.cursor/
+.agents/
+.impeccable/
+skills-lock.json
+CLAUDE.local.md
+.claude/*
+!.claude/settings.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/work-on-issue/
+!.claude/skills/research/

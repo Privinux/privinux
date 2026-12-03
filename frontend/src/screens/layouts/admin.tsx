@@ -2,7 +2,7 @@ import { Outlet } from "react-router";
 import { AccessDenied } from "~/components/access-denied";
 import { PageHeader } from "~/components/page-header";
 import { isAdmin } from "~/lib/roles";
-import { useUser } from "~/lib/use-user";
+import { useUser } from "~/hooks/use-user";
 
 /**
  * Every Administration route is behind this layout. Someone without the admin role who opens
