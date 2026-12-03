@@ -21,10 +21,12 @@ export default [
     route("mfa", "screens/mfa/route.tsx"),
     route("profile", "screens/profile/route.tsx"),
     route("activity", "screens/activity/route.tsx"),
-    // Administration
-    route("admin/users", "screens/admin/users/route.tsx"),
-    route("admin/roles", "screens/admin/roles/route.tsx"),
-    route("admin/audit", "screens/admin/audit/route.tsx"),
+    // Administration: behind the admin layout, which shows "no access" without the admin role.
+    layout("screens/layouts/admin.tsx", [
+      route("admin/users", "screens/admin/users/route.tsx"),
+      route("admin/roles", "screens/admin/roles/route.tsx"),
+      route("admin/audit", "screens/admin/audit/route.tsx"),
+    ]),
   ]),
 
   // Old template paths

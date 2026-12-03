@@ -1,4 +1,5 @@
 import { useLoaderData, useRevalidator } from "react-router";
+import { AccessDenied } from "~/components/access-denied";
 import { Badge } from "~/components/badge";
 import { DataTable, TableError, type Column } from "~/components/data-table";
 import { EmptyState } from "~/components/empty-state";
@@ -42,7 +43,9 @@ export default function Users() {
   return (
     <>
       <PageHeader title="Users" description="People with an account in this Privinux." />
-      {data.status === "unavailable" ? (
+      {data.status === "forbidden" ? (
+        <AccessDenied what="the user list" />
+      ) : data.status === "unavailable" ? (
         <EmptyState notAvailable title="User list">
           The API does not return users yet.
         </EmptyState>
