@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -26,6 +28,16 @@ var testPasswordHash string
 func init() {
 	gin.SetMode(gin.TestMode)
 	testPasswordHash, _ = auth.HashPassword(testPassword)
+
+	// Tokens need an explicitly configured signing secret. Use a random one per test run so
+	// no secret is ever committed or shared between runs.
+	raw := make([]byte, 48)
+	if _, err := rand.Read(raw); err != nil {
+		panic(err)
+	}
+	if err := auth.SetSecret([]byte(base64.RawURLEncoding.EncodeToString(raw))); err != nil {
+		panic(err)
+	}
 }
 
 // setup creates a fresh in-memory DB and returns a router with the /api routes registered.

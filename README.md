@@ -20,7 +20,8 @@ Privinux is a modern IAM and PAM platform designed specifically for Linux-first 
 2. Clone the repository
 3. Run `go mod tidy`
 4. Build: `go build ./cmd`
-5. Run: `./privinux serve`
+5. Set a signing secret: `export JWT_SECRET="$(openssl rand -base64 48)"`. The server refuses to start without a `JWT_SECRET` of at least 32 bytes, and there is no default. Changing it signs everyone out.
+6. Run: `./privinux serve`
 
 ## Web UI
 
