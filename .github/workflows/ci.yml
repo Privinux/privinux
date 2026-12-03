@@ -77,12 +77,11 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      # Config and the baseline of pre-existing findings (issue #52) live in backend/.golangci.yml.
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.15.0
           working-directory: backend
-          # Existing findings are tracked in an issue; new code must be clean.
-          only-new-issues: true
 
   frontend:
     name: Frontend (typecheck, test, build)

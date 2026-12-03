@@ -37,7 +37,8 @@ Backend (run from `backend/`):
 - Test all: `go test ./...`. One test: `go test ./internal/cli -run TestCreateUser -count=1`
 - Vet: `go vet ./...` and `go vet -tags oracle ./internal/db`
 - Format: `gofmt -w .` (CI fails on unformatted code)
-- Lint (CI blocks on new findings): `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...`
+- Lint (CI blocks on any finding): `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...`.
+  `.golangci.yml` holds a baseline of old findings (issue #52); never add rules to it for new code.
 - Run: `JWT_SECRET="$(openssl rand -base64 48)" ./privinux serve` (needs PostgreSQL on localhost:5432)
 
 Frontend (run from `frontend/`): `npm ci`, `npm run dev` (port 5173, proxies /api to :8080),
