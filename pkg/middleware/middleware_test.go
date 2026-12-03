@@ -41,17 +41,21 @@ func setupMiddlewareTest(t *testing.T) (*gin.Engine, func()) {
 	return r, cleanup
 }
 
-func mkUser(t *testing.T, username string, roles ...*models.Role) models.User {
+func mkUser(t *testing.T, username string, roles ...models.Role) models.User {
 	t.Helper()
 	hash, _ := auth.HashPassword(testPassword)
 	u := models.User{
 		Username: username,
 		Email:    username + "@example.com",
 		Password: hash,
-		Roles:    roles,
 	}
 	if err := db.DB.Create(&u).Error; err != nil {
 		t.Fatalf("create user: %v", err)
+	}
+	if len(roles) > 0 {
+		if err := db.DB.Model(&u).Association("Roles").Append(&roles); err != nil {
+			t.Fatalf("append roles: %v", err)
+		}
 	}
 	return u
 }
@@ -79,8 +83,8 @@ func TestRequireAdmin_AllowsAdminUser(t *testing.T) {
 	r, cleanup := setupMiddlewareTest(t)
 	defer cleanup()
 
-	adminRole := &models.Role{Name: "admin", Description: "Administrators"}
-	db.DB.Create(adminRole)
+	adminRole := models.Role{Name: "admin", Description: "Administrators"}
+	db.DB.Create(&adminRole)
 	admin := mkUser(t, "admin", adminRole)
 	tok := tokenFor(t, admin)
 

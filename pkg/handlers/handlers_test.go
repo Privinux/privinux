@@ -180,9 +180,9 @@ func TestCookieAndBearerAuth(t *testing.T) {
 	if w := do(r, "GET", "/api/profile", "", cookie("garbage")); w.Code != http.StatusUnauthorized {
 		t.Errorf("bad cookie: expected 401, got %d", w.Code)
 	}
-	// Admin routes accept the cookie too
-	if w := do(r, "GET", "/api/admin/users", "", cookie(tok)); w.Code != http.StatusOK {
-		t.Errorf("admin users with cookie: expected 200, got %d", w.Code)
+	// Admin routes now require admin role (regular user gets 403)
+	if w := do(r, "GET", "/api/admin/users", "", cookie(tok)); w.Code != http.StatusForbidden {
+		t.Errorf("admin users with regular user cookie: expected 403, got %d", w.Code)
 	}
 	if w := do(r, "GET", "/api/admin/users", "", nil); w.Code != http.StatusUnauthorized {
 		t.Errorf("admin users without auth: expected 401, got %d", w.Code)
@@ -306,7 +306,13 @@ func TestAdminUsersPaging(t *testing.T) {
 	role := models.Role{Name: "dev", Description: "Developers"}
 	db.DB.Create(&role)
 	db.DB.Model(&users[4]).Association("Roles").Append(&role)
-	tok := bearer(tokenFor(t, users[0]))
+
+	// Create admin user for testing admin endpoints
+	admin := mkUser(t, "admin", "admin@example.com", baseTime.Add(4*time.Minute))
+	adminRole := models.Role{Name: "admin", Description: "Administrators"}
+	db.DB.Create(&adminRole)
+	db.DB.Model(&admin).Association("Roles").Append(&adminRole)
+	tok := bearer(tokenFor(t, admin))
 
 	type item struct {
 		ID        string    `json:"id"`
@@ -346,8 +352,8 @@ func TestAdminUsersPaging(t *testing.T) {
 			t.Fatal("paging does not terminate")
 		}
 	}
-	if pages != 3 || len(all) != 5 {
-		t.Fatalf("expected 3 pages / 5 items, got %d / %d", pages, len(all))
+	if pages != 3 || len(all) != 6 {
+		t.Fatalf("expected 3 pages / 6 items, got %d / %d", pages, len(all))
 	}
 	seen := map[string]bool{}
 	for i, it := range all {
@@ -359,11 +365,15 @@ func TestAdminUsersPaging(t *testing.T) {
 			t.Errorf("not newest first at %d", i)
 		}
 	}
-	if all[0].Username != "user4" || len(all[0].Roles) != 1 || all[0].Roles[0].Name != "dev" {
-		t.Errorf("unexpected first item: %+v", all[0])
+	// Admin user is newest (created last), then user4, user3, user2, user1, user0
+	if all[0].Username != "admin" {
+		t.Errorf("unexpected first item (expected admin): %+v", all[0])
 	}
-	if all[4].Username != "user0" || all[4].Roles == nil || len(all[4].Roles) != 0 {
-		t.Errorf("unexpected last item (roles must be []): %+v", all[4])
+	if all[1].Username != "user4" || len(all[1].Roles) != 1 || all[1].Roles[0].Name != "dev" {
+		t.Errorf("unexpected second item (expected user4): %+v", all[1])
+	}
+	if all[5].Username != "user0" || all[5].Roles == nil || len(all[5].Roles) != 0 {
+		t.Errorf("unexpected last item (expected user0): %+v", all[5])
 	}
 
 	// Default limit returns everything, next_cursor is JSON null
@@ -387,7 +397,13 @@ func TestAdminAuditPagingAndFilters(t *testing.T) {
 	r := setup(t)
 	alice := mkUser(t, "Alice", "alice@example.com", baseTime)
 	bob := mkUser(t, "bob", "bob@example.com", baseTime)
-	tok := bearer(tokenFor(t, alice))
+
+	// Create admin user for testing admin endpoints
+	admin := mkUser(t, "admin", "admin@example.com", baseTime.Add(6*time.Minute))
+	adminRole := models.Role{Name: "admin", Description: "Administrators"}
+	db.DB.Create(&adminRole)
+	db.DB.Model(&admin).Association("Roles").Append(&adminRole)
+	tok := bearer(tokenFor(t, admin))
 
 	mk := func(uid uuid.UUID, action string, at time.Time) {
 		l := models.AuditLog{UserID: uid, Action: action, Resource: "auth", IPAddress: "10.0.0.1:1234",
@@ -582,11 +598,8 @@ func TestRoleManagementRBAC(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Errorf("admin assign role: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	var assignedRole struct {
-		Message string `json:"message"`
-	}
-	decode[assignedRole](t, w)
-	if assignedRole.Message != "Role assigned" {
+	assignedResp := decode[struct{ Message string `json:"message"` }](t, w)
+	if assignedResp.Message != "Role assigned" {
 		t.Errorf("unexpected response: %s", w.Body.String())
 	}
 
@@ -612,36 +625,5 @@ func TestRoleManagementRBAC(t *testing.T) {
 	w = do(r, "POST", "/api/assign-role", `{}`, nil)
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("no auth assign role: expected 401, got %d", w.Code)
-	}
-}
-
-// TestCookieAndBearerAuth tests that admin routes now require admin role.
-func TestCookieAndBearerAuth(t *testing.T) {
-	r := setup(t)
-	u := mkUser(t, "alice", "alice@example.com", baseTime)
-	tok := tokenFor(t, u)
-
-	if w := do(r, "GET", "/api/profile", "", cookie(tok)); w.Code != http.StatusOK {
-		t.Errorf("cookie auth: expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	if w := do(r, "GET", "/api/profile", "", bearer(tok)); w.Code != http.StatusOK {
-		t.Errorf("bearer auth: expected 200, got %d", w.Code)
-	}
-	w := do(r, "GET", "/api/profile", "", nil)
-	if w.Code != http.StatusUnauthorized {
-		t.Errorf("no auth: expected 401, got %d", w.Code)
-	}
-	if e := decode[map[string]string](t, w); e["error"] == "" {
-		t.Errorf("expected JSON error body, got %s", w.Body.String())
-	}
-	if w := do(r, "GET", "/api/profile", "", cookie("garbage")); w.Code != http.StatusUnauthorized {
-		t.Errorf("bad cookie: expected 401, got %d", w.Code)
-	}
-	// Admin routes now require admin role (not just auth)
-	if w := do(r, "GET", "/api/admin/users", "", cookie(tok)); w.Code != http.StatusForbidden {
-		t.Errorf("admin users with regular user cookie: expected 403, got %d", w.Code)
-	}
-	if w := do(r, "GET", "/api/admin/users", "", nil); w.Code != http.StatusUnauthorized {
-		t.Errorf("admin users without auth: expected 401, got %d", w.Code)
 	}
 }
