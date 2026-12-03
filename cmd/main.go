@@ -10,7 +10,6 @@ import (
 
 	"github.com/privinux/privinux/pkg/db"
 	"github.com/privinux/privinux/pkg/handlers"
-	"github.com/privinux/privinux/pkg/middleware"
 	"github.com/privinux/privinux/pkg/web"
 )
 
@@ -26,6 +25,8 @@ var serveCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		dsn := os.Getenv("DATABASE_URL")
 		if dsn == "" {
+			// PostgreSQL (local dev): host=localhost user=privinux password=privinux dbname=privinux port=5432 sslmode=disable
+			// Oracle Autonomous (Free Tier): oracle://user:pass@host:1521/service?sslmode=verify
 			dsn = "host=localhost user=privinux password=privinux dbname=privinux port=5432 sslmode=disable"
 		}
 		db.InitDB(dsn)
@@ -35,14 +36,7 @@ var serveCmd = &cobra.Command{
 
 		// API routes
 		api := r.Group("/api")
-		api.POST("/register", gin.WrapF(handlers.Register))
-		api.POST("/login", gin.WrapF(handlers.Login))
-		api.GET("/profile", middleware.GinJWTMiddleware(), gin.WrapF(handlers.GetProfile))
-		api.POST("/roles", middleware.GinJWTMiddleware(), gin.WrapF(handlers.CreateRole))
-		api.POST("/assign-role", middleware.GinJWTMiddleware(), gin.WrapF(handlers.AssignRole))
-		api.POST("/ssh-cert", middleware.GinJWTMiddleware(), gin.WrapF(handlers.RequestSSHCert))
-		api.POST("/enable-mfa", middleware.GinJWTMiddleware(), gin.WrapF(handlers.EnableMFA))
-		api.POST("/verify-mfa", gin.WrapF(handlers.VerifyMFA))
+		handlers.RegisterAPIRoutes(api)
 
 		fmt.Println("Starting Privinux server on :8080...")
 		log.Fatal(r.Run(":8080"))
