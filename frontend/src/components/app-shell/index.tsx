@@ -71,11 +71,14 @@ export function ConsoleShell({ username, children }: { username: string; childre
           <Dialog.Backdrop className={overlayBackdrop} />
           <Dialog.Popup
             id="console-drawer"
-            aria-label="Navigation"
             className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col border-r border-border bg-page p-4 shadow-overlay transition-[translate] duration-200 data-[starting-style]:-translate-x-full data-[ending-style]:-translate-x-full"
           >
+            {/* The title names the dialog for screen readers. The wordmark is visual only. */}
+            <Dialog.Title className="sr-only">Navigation</Dialog.Title>
             <div className="mb-4 flex items-center justify-between pl-3">
-              <Dialog.Title render={<span className="text-heading-2 font-semibold text-ink" />}>Privinux</Dialog.Title>
+              <span aria-hidden="true" className="text-heading-2 font-semibold text-ink">
+                Privinux
+              </span>
               <Dialog.Close
                 aria-label="Close navigation"
                 className="flex size-11 items-center justify-center rounded-md text-ink hover:bg-surface-subtle"
