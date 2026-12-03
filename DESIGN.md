@@ -137,7 +137,7 @@ Active Directory is expensive, and companies that run Linux have had no real alt
 Every surface is framed around four ideas:
 
 - **Self-hosted.** It runs on your infrastructure, with your PostgreSQL. Nothing phones home.
-- **Open.** Apache 2.0, standard protocols: LDAP, SSH certificates, PAM and NSS, TOTP.
+- **Source-available.** BSL 1.1, standard protocols: LDAP, SSH certificates, PAM and NSS, TOTP.
 - **Replaces Active Directory** for Linux-first organizations: one place for identity, MFA, roles, SSH access, and audit.
 - **No vendor lock-in.** Bring the directory you already have. Your data stays in a database you own.
 
@@ -491,11 +491,11 @@ What is wrong today:
 Mode: Persuade, quiet version. Classic serif headline, generous whitespace, one accent color.
 
 1. **Header.** Wordmark, links to How it works, Self-hosting, GitHub, and Sign in. Collapses to a menu on mobile.
-2. **Hero.** One serif headline about running identity without Active Directory, for example "Identity for Linux, without Active Directory." A one-sentence subline: self-hosted, open source, works with the directory you already run. Primary action "Deploy self-hosted" (docs or the GitHub README), secondary "Sign in". Beside it on desktop and below it on mobile, a real product element instead of an illustration: a short terminal block showing a signed SSH certificate.
+2. **Hero.** One serif headline about running identity without Active Directory, for example "Identity for Linux, without Active Directory." A one-sentence subline: self-hosted, source-available, works with the directory you already run. Primary action "Deploy self-hosted" (docs or the GitHub README), secondary "Sign in". Beside it on desktop and below it on mobile, a real product element instead of an illustration: a short terminal block showing a signed SSH certificate.
 3. **The problem.** A short paragraph in plain language: Active Directory is expensive, Linux teams have had no real alternative, so they pay for it anyway. No invented statistics.
 4. **How it works.** A simple line diagram: your directory (OpenLDAP or another LDAP server), then Privinux (identity, MFA, roles, SSH certificate authority, audit), then your Linux hosts (PAM and NSS, `sshd` trusting the Privinux CA).
 5. **What Active Directory gives you, and the Privinux equivalent.** A two-column table, each row with an honest status label.
-6. **Self-hosted and open.** Apache 2.0, runs on your servers or Kubernetes, data in your PostgreSQL, no lock-in.
+6. **Self-hosted and source-available.** BSL 1.1, free under 500 employees, runs on your servers or Kubernetes, data in your PostgreSQL, no lock-in.
 7. **Final call to action.** Deploy self-hosted, or read the docs.
 8. **Footer.** License, GitHub, docs, and a status link.
 
@@ -506,7 +506,7 @@ The positioning is the product's direction. The landing page states it, and each
 | Claim | Status today |
 | --- | --- |
 | Self-hosted, Go and PostgreSQL | Available |
-| Open source, Apache 2.0 | Available |
+| Source-available, BSL 1.1 | Available |
 | Works with OpenLDAP and other directories | Planned. Not in the code yet |
 | Users, sign-in, profile | Available |
 | MFA | TOTP enrollment available. Not enforced at sign-in yet |
