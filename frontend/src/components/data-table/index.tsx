@@ -157,10 +157,10 @@ export function DataTable<Row>({
 }
 
 /** Shown when a table fails to load, with the one retry action. */
-export function TableError({ title, onRetry }: { title: string; onRetry: () => void }) {
+export function TableError({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) {
   return (
     <EmptyState bare error title={title}>
-      Check your connection and try again.
+      {message}
       <div className="mt-3">
         <Button variant="secondary" onClick={onRetry}>
           Try again

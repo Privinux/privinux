@@ -51,6 +51,16 @@ export function Field({ label, hint, error, optional, className, children }: Fie
   );
 }
 
+/** Form-level error line, above the submit button. Starts with the word "Error" and is announced. */
+export function FormError({ message }: { message: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-body text-danger">
+      Error: {message}
+    </p>
+  );
+}
+
 const control =
   "w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-ink " +
   "hover:border-ink-faint read-only:bg-surface-subtle read-only:hover:border-border-strong " +
