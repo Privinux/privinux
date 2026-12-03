@@ -2,31 +2,96 @@ package auth
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
-// jwtSecret holds the HS256 signing key. It is initialized from the
-// JWT_SECRET environment variable. In production this MUST be set to a
-// strong random value (at least 32 bytes). A development default is
-// provided only for local testing.
-var jwtSecret = loadJWTSecret()
+// SecretEnvVar is the environment variable that carries the JWT signing secret.
+const SecretEnvVar = "JWT_SECRET"
 
-func loadJWTSecret() []byte {
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		// Development fallback — NOT for production use.
-		// Generate a random 32-byte key on each startup to avoid
-		// accidentally committing a static secret.
-		// In production, JWT_SECRET must be set explicitly.
-		secret = "dev-secret-change-in-production-" + os.Getenv("HOSTNAME")
+// MinSecretBytes is the shortest signing secret that is accepted. RFC 7518 section 3.2
+// requires an HS256 key of at least 256 bits, which is 32 bytes.
+const MinSecretBytes = 32
+
+// minDistinctSecretBytes rejects secrets such as "aaaa..." or "abab..." that pass the length
+// check but carry almost no entropy. It is a sanity check, not a proof of randomness.
+const minDistinctSecretBytes = 8
+
+// Errors returned when the signing secret is missing or unusable.
+var (
+	ErrSecretNotConfigured = errors.New("JWT signing secret is not configured")
+	ErrSecretTooShort      = fmt.Errorf("JWT signing secret must be at least %d bytes", MinSecretBytes)
+	ErrSecretWeak          = errors.New("JWT signing secret is too predictable")
+)
+
+// placeholderFragments are copy-and-paste placeholders that must never be used as a secret,
+// including the values this project has shipped in the past.
+var placeholderFragments = []string{"your-secret", "change-in-production", "changeme", "change-me"}
+
+var (
+	secretMu  sync.RWMutex
+	jwtSecret []byte // HS256 signing key; nil until SetSecret or LoadSecretFromEnv succeeds
+)
+
+// SetSecret validates secret and installs it as the signing key. A rejected secret leaves
+// the current key untouched. The input is copied, so later changes by the caller have no
+// effect on the active key.
+func SetSecret(secret []byte) error {
+	if len(secret) < MinSecretBytes {
+		return ErrSecretTooShort
 	}
-	return []byte(secret)
+	distinct := map[byte]struct{}{}
+	for _, b := range secret {
+		distinct[b] = struct{}{}
+	}
+	if len(distinct) < minDistinctSecretBytes {
+		return ErrSecretWeak
+	}
+	lower := strings.ToLower(string(secret))
+	for _, p := range placeholderFragments {
+		if strings.Contains(lower, p) {
+			return ErrSecretWeak
+		}
+	}
+
+	key := make([]byte, len(secret))
+	copy(key, secret)
+	secretMu.Lock()
+	jwtSecret = key
+	secretMu.Unlock()
+	return nil
+}
+
+// LoadSecretFromEnv reads JWT_SECRET and installs it with SetSecret. Surrounding whitespace
+// is trimmed so a value read from a mounted secret file with a trailing newline works.
+// There is deliberately no default: an unset variable is an error.
+func LoadSecretFromEnv() error {
+	raw := strings.TrimSpace(os.Getenv(SecretEnvVar))
+	if raw == "" {
+		return fmt.Errorf("%s is not set: %w", SecretEnvVar, ErrSecretNotConfigured)
+	}
+	if err := SetSecret([]byte(raw)); err != nil {
+		return fmt.Errorf("%s: %w", SecretEnvVar, err)
+	}
+	return nil
+}
+
+// signingSecret returns the active key, or ErrSecretNotConfigured. Signing and validating
+// both go through it, so no code path can ever use an empty or built-in key.
+func signingSecret() ([]byte, error) {
+	secretMu.RLock()
+	defer secretMu.RUnlock()
+	if len(jwtSecret) == 0 {
+		return nil, ErrSecretNotConfigured
+	}
+	return jwtSecret, nil
 }
 
 type Claims struct {
@@ -46,6 +111,10 @@ func CheckPassword(hashed, password string) bool {
 }
 
 func GenerateJWT(userID, username string) (string, error) {
+	secret, err := signingSecret()
+	if err != nil {
+		return "", err
+	}
 	claims := Claims{
 		UserID:   userID,
 		Username: username,
@@ -55,12 +124,16 @@ func GenerateJWT(userID, username string) (string, error) {
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(jwtSecret)
+	return token.SignedString(secret)
 }
 
 func ValidateJWT(tokenString string) (*Claims, error) {
+	secret, err := signingSecret()
+	if err != nil {
+		return nil, err
+	}
 	token, err := jwt.ParseWithClaims(tokenString, &Claims{}, func(token *jwt.Token) (interface{}, error) {
-		return jwtSecret, nil
+		return secret, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil {
 		return nil, err
