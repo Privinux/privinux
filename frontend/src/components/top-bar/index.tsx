@@ -95,7 +95,7 @@ export function PublicFooter({ minimal }: { minimal?: boolean }) {
     <footer className="border-t border-border">
       <div className="mx-auto flex max-w-landing flex-wrap items-center gap-x-6 gap-y-2 px-4 py-6 text-small text-ink-muted sm:px-6 lg:px-8">
         <a href={site.licenseUrl} rel="noreferrer" className="text-ink-muted">
-          Apache 2.0
+          BSL 1.1
         </a>
         {minimal ? null : (
           <>

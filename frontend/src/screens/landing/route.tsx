@@ -12,7 +12,7 @@ export const meta: Route.MetaFunction = () => [
   { title: "Privinux: identity for Linux, without Active Directory" },
   {
     name: "description",
-    content: "Privinux is a self-hosted, open source identity and privileged access platform for Linux. A lower-cost alternative to Active Directory.",
+    content: "Privinux is a self-hosted, source-available identity and privileged access platform for Linux. A lower-cost alternative to Active Directory.",
   },
 ];
 
@@ -79,7 +79,7 @@ function Hero() {
         <div className="flex flex-col gap-6 md:col-span-7">
           <h1 className="font-serif text-display text-ink">Identity for Linux, without Active Directory.</h1>
           <p className="max-w-[52ch] text-body-lg text-ink-muted">
-            Privinux is a self-hosted, open source identity and privileged access platform. It works with the directory you already run.
+            Privinux is a self-hosted, source-available identity and privileged access platform. It works with the directory you already run.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <ExternalLinkButton variant="primary" href={site.deployUrl} rel="noreferrer" stackOnMobile>
@@ -178,9 +178,9 @@ function SelfHosted() {
   return (
     <Section id="self-hosted">
       <div className="flex max-w-[70ch] flex-col gap-6">
-        <h2 className="text-heading-1 text-ink">Self-hosted and open</h2>
+        <h2 className="text-heading-1 text-ink">Self-hosted and source-available</h2>
         <ul className="m-0 flex list-none flex-col gap-3 p-0 text-body-lg text-ink">
-          <li>Apache 2.0 licensed.</li>
+          <li>Business Source License 1.1, free for organizations under 500 employees.</li>
           <li>Runs on your servers or on Kubernetes.</li>
           <li>Your data stays in your PostgreSQL.</li>
           <li>Bring the directory you already have.</li>
