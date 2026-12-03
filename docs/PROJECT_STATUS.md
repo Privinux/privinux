@@ -70,7 +70,6 @@ There is no roadmap file. The "plans" that exist are:
 
 1. `.github/copilot-instructions.md` scaffolding checklist: everything checked except "Install Required Extensions" (not applicable). It marks "Compile the Project" done, which is no longer true.
 2. In-code TODOs:
-   - `pkg/auth/auth.go`: JWT secret from env var.
    - `pkg/handlers/admin.go`: proper role checking.
    - `nss/privinux_nss.c`: query Privinux API for user info; implement getpwuid.
    - `cmd/admin.go`: "Create user logic here".
@@ -81,7 +80,7 @@ There is no roadmap file. The "plans" that exist are:
 
 ## 6. Known security issues (fix before any real use)
 
-1. Hard-coded JWT secret `your-secret-key`; `cookies.txt` with a token signed by it is in git history.
+1. ~~Hard-coded JWT secret `your-secret-key`~~ Fixed (issue #8): `JWT_SECRET` is now required (at least 32 bytes) and `serve` refuses to start without it. `cookies.txt` with a token signed by the old secret is still in git history, so treat that secret as public.
 2. No authorization on admin pages/APIs (any user can list all users and audit logs, create roles, assign roles to anyone, including themselves).
 3. `ValidateJWT` doesn't enforce the signing method; cookie lacks `Secure`/`SameSite`; cookie `MaxAge` 1h vs token 24h; no logout/revocation; no CSRF protection on form POSTs.
 4. `Register` and `GetProfile` JSON responses include the bcrypt hash (`Password` has no `json:"-"`).

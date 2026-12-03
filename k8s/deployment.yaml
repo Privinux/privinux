@@ -20,6 +20,13 @@ spec:
         env:
         - name: DATABASE_URL
           value: "host=postgres-svc.default.svc.cluster.local user=privinux password=privinux dbname=privinux port=5432 sslmode=disable"
+        # The server refuses to start without this. Create the Secret first:
+        #   kubectl create secret generic privinux-jwt --from-literal=secret="$(openssl rand -base64 48)"
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: privinux-jwt
+              key: secret
 ---
 apiVersion: v1
 kind: Service
