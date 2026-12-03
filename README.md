@@ -46,4 +46,11 @@ All endpoints under /api/...
 
 ## License
 
-Apache License 2.0
+Privinux is licensed under the [Business Source License 1.1](LICENSE). It is source-available, not OSI open source.
+
+- **Free** for personal, educational, research, and evaluation use, and for organizations with fewer than 500 employees and contractors.
+- **Commercial license required** for organizations with 500 or more employees, and for anyone who wants to resell or offer Privinux, or a product or service based on it, to third parties.
+- Each version converts to the Mozilla Public License 2.0 on its Change Date (four years after release).
+- Code committed before the license change remains under the Apache License 2.0.
+
+For a commercial license, contact [naman.mehta1102@gmail.com](mailto:naman.mehta1102@gmail.com) or [book a call](https://cal.com/mindco).

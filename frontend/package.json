@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "BUSL-1.1",
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
