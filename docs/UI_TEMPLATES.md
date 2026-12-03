@@ -959,7 +959,7 @@ privinux/
   PRODUCT.md
   UI_TEMPLATES.md
   docs/
-  k8s/                          Deployment manifests. Updated to two workloads.
+  deploy/k8s/                   Deployment manifests. Updated to two workloads.
 
   frontend/                     All UI. Built to static files.
     Dockerfile                  Build stage produces static files. Runtime stage serves them.
@@ -1007,22 +1007,16 @@ privinux/
 
   backend/                      All Go server code. Serves /api only.
     Dockerfile                  Go build stage, then a minimal runtime image
-    go.mod                      Module path stays github.com/privinux/privinux
+    go.mod                      Module path github.com/privinux/privinux/backend
     go.sum
-    cmd/                        Entry points
-    pkg/
-      audit/
-      auth/
-      db/
-      handlers/
-      middleware/
-      models/
-      sshca/
+    cmd/privinux/               Entry point
+    internal/
+      cli/  config/  api/ (handlers, middleware)
+      audit/  auth/  db/  models/  sshca/
 
-  pam/                          Host module. Runs on Linux machines.
-    privinux_pam.c
-  nss/                          Host module. Runs on Linux machines.
-    privinux_nss.c
+  host/
+    pam/                        Host module. Runs on Linux machines.
+    nss/                        Host module. Runs on Linux machines.
 ```
 
 How the pieces connect:
