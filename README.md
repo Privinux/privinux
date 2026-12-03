@@ -22,6 +22,13 @@ Privinux is a modern IAM and PAM platform designed specifically for Linux-first 
 4. Build: `go build ./cmd`
 5. Set a signing secret: `export JWT_SECRET="$(openssl rand -base64 48)"`. The server refuses to start without a `JWT_SECRET` of at least 32 bytes, and there is no default. Changing it signs everyone out.
 6. Run: `./privinux serve`
+7. Create the first administrator. Admin pages and the role APIs need the `admin` role, and there is no other way to get it on a fresh install. The password is read from standard input so it never appears in the process list or shell history:
+
+   ```bash
+   read -rs PASSWORD && printf '%s\n' "$PASSWORD" | ./privinux admin create-user alice alice@example.com --admin --password-stdin
+   ```
+
+   Passwords must be 12 to 72 bytes. `admin create-user` reads `DATABASE_URL` exactly like `serve` does; without `--admin` it creates an ordinary user.
 
 ## Web UI
 
