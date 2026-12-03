@@ -1,10 +1,14 @@
 package middleware
 
 import (
+	"errors"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
+
 	"github.com/privinux/privinux/pkg/auth"
 	"github.com/privinux/privinux/pkg/db"
 	"github.com/privinux/privinux/pkg/models"
@@ -34,20 +38,25 @@ func GinJWTMiddleware() gin.HandlerFunc {
 	}
 }
 
-// RequireAdmin guards admin-only API routes.
+// RequireAdmin guards admin-only API routes. It must run after GinJWTMiddleware.
 //
-// It loads the authenticated user from the database and verifies they hold
-// a role with Name="admin". If not, responds 403 Forbidden.
+// The user's roles are read from the database on every request, never from the token, so
+// removing the admin role takes effect immediately. The outcomes are:
+//
+//	401  no authenticated user in the request context
+//	403  the user does not exist or does not hold the admin role
+//	500  the roles could not be read (never treated as "not an admin" and never as access)
 func RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		userIDStr, exists := c.Get("userID")
-		if !exists {
+		value, _ := c.Get("userID")
+		idString, ok := value.(string)
+		if !ok {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 			c.Abort()
 			return
 		}
 
-		userID, err := uuid.Parse(userIDStr.(string))
+		userID, err := uuid.Parse(idString)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user ID"})
 			c.Abort()
@@ -55,27 +64,26 @@ func RequireAdmin() gin.HandlerFunc {
 		}
 
 		var user models.User
-		if err := db.DB.Preload("Roles").First(&user, "id = ?", userID).Error; err != nil {
+		switch err := db.DB.Preload("Roles").First(&user, "id = ?", userID).Error; {
+		case errors.Is(err, gorm.ErrRecordNotFound):
 			c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
+			c.Abort()
+			return
+		case err != nil:
+			log.Printf("RequireAdmin: could not load user %s: %v", userID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
 			c.Abort()
 			return
 		}
 
-		// Check if user has admin role
-		isAdmin := false
 		for _, role := range user.Roles {
-			if role.Name == "admin" {
-				isAdmin = true
-				break
+			if role.Name == models.AdminRoleName {
+				c.Next()
+				return
 			}
 		}
 
-		if !isAdmin {
-			c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
-			c.Abort()
-			return
-		}
-
-		c.Next()
+		c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
+		c.Abort()
 	}
 }
