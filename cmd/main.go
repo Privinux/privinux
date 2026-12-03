@@ -10,7 +10,6 @@ import (
 
 	"github.com/privinux/privinux/pkg/db"
 	"github.com/privinux/privinux/pkg/handlers"
-	"github.com/privinux/privinux/pkg/web"
 )
 
 var rootCmd = &cobra.Command{
@@ -32,9 +31,8 @@ var serveCmd = &cobra.Command{
 		db.InitDB(dsn)
 
 		r := gin.Default()
-		web.SetupRoutes(r)
 
-		// API routes
+		// The React frontend is served separately and proxies /api here.
 		api := r.Group("/api")
 		handlers.RegisterAPIRoutes(api)
 
