@@ -1,0 +1,96 @@
+/*
+  Design tokens. These mirror the front matter of DESIGN.md and are the only
+  place in the frontend that defines color, type, radius, spacing and elevation.
+  Components use the semantic names (bg-surface, text-ink-muted, ...) and never
+  hex values.
+*/
+@theme {
+  /* Reset Tailwind's default palette so only Privinux tokens exist. */
+  --color-*: initial;
+
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-page: #fafaf8;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f3f2ef;
+  --color-border: #e4e2dd;
+  --color-border-strong: #cfcbc3;
+
+  --color-ink: #1b1a17;
+  --color-ink-muted: #5e5a52;
+  --color-ink-faint: #8a857b;
+
+  --color-accent: #1f3a5f;
+  --color-accent-hover: #172c48;
+  --color-accent-subtle: #eaeff5;
+
+  --color-success: #2e6b45;
+  --color-success-subtle: #eef5f0;
+  --color-warning: #8a5b12;
+  --color-warning-subtle: #fbf3e6;
+  --color-danger: #a33a2b;
+  --color-danger-subtle: #fbeeec;
+
+  /* Dark theme. Defined now so components stay token-only. It ships after the
+     light console is complete, and is applied by overriding the semantic
+     tokens above, not by editing components. */
+  --color-dark-page: #121211;
+  --color-dark-surface: #1a1a18;
+  --color-dark-surface-subtle: #232321;
+  --color-dark-border: #2c2b28;
+  --color-dark-ink: #edebe6;
+  --color-dark-ink-muted: #a8a39a;
+  --color-dark-accent: #8fb0da;
+
+  /* Typography */
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --text-display: clamp(2.5rem, 5vw, 4rem);
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.01em;
+  --text-display--font-weight: 500;
+  --text-heading-1: 1.5rem;
+  --text-heading-1--line-height: 1.25;
+  --text-heading-1--font-weight: 600;
+  --text-heading-2: 1.125rem;
+  --text-heading-2--line-height: 1.35;
+  --text-heading-2--font-weight: 600;
+  --text-body-lg: 1rem;
+  --text-body-lg--line-height: 1.6;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.55;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.45;
+  --text-mono: 0.8125rem;
+  --text-mono--line-height: 1.6;
+
+  /* Spacing: one 4px unit. Tailwind's p-1 = 4px, p-2 = 8px, and so on. */
+  --spacing: 0.25rem;
+
+  /* Radius: 4 small controls, 6 buttons and inputs, 10 panels and dialogs. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* Elevation: flat by default. Only floating things have a shadow. */
+  --shadow-float: 0 4px 16px rgba(27, 26, 23, 0.08);
+  --shadow-overlay: 0 12px 32px rgba(27, 26, 23, 0.12);
+  --color-scrim: rgba(27, 26, 23, 0.32);
+
+  /* Breakpoints: mobile under 640, tablet 640-1023, desktop 1024+, wide 1440+. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 90rem;
+
+  /* Layout measures */
+  --container-form: 35rem; /* 560px forms and settings */
+  --container-auth: 25rem; /* 400px sign-in panel */
+  --container-landing: 70rem; /* 1120px landing container */
+  --container-console: 75rem; /* 1200px console tables at wide widths */
+}
