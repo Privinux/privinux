@@ -1,12 +1,11 @@
 import { History, KeyRound, LayoutDashboard, ScrollText, Shield, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
 
 export type NavEntry = { to: string; label: string; icon: LucideIcon };
-export type NavGroup = { label: string; items: NavEntry[] };
+export type NavGroup = { label: string; items: NavEntry[]; adminOnly?: boolean };
 
 /**
- * The two console sections. Administration is visible to every signed-in user
- * today, because admin authorization does not exist yet (see PROJECT_STATUS P1).
- * Once the API reports roles, hide it for non-admins here.
+ * The two console sections. Administration is marked adminOnly and is shown only to users
+ * with the admin role (see navFor). Any link under /admin must live in an adminOnly group.
  */
 export const consoleNav: NavGroup[] = [
   {
@@ -21,6 +20,7 @@ export const consoleNav: NavGroup[] = [
   },
   {
     label: "Administration",
+    adminOnly: true,
     items: [
       { to: "/admin/users", label: "Users", icon: Users },
       { to: "/admin/roles", label: "Roles", icon: Shield },
@@ -28,3 +28,8 @@ export const consoleNav: NavGroup[] = [
     ],
   },
 ];
+
+/** The navigation a user may see: everything for an admin, everything except adminOnly groups otherwise. */
+export function navFor(admin: boolean): NavGroup[] {
+  return consoleNav.filter((group) => admin || !group.adminOnly);
+}
