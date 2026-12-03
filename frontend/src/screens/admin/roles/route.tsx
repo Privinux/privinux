@@ -6,7 +6,7 @@ import { Field, FormError, Input } from "~/components/field";
 import { PageHeader } from "~/components/page-header";
 import { Panel } from "~/components/panel";
 import { toast } from "~/components/toast";
-import { api } from "~/lib/api";
+import { api, ApiError } from "~/lib/api";
 import type { Route } from "./+types/route";
 
 export const meta: Route.MetaFunction = () => [{ title: "Roles · Privinux" }];
@@ -22,6 +22,9 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
   try {
     await api.createRole(name, description);
   } catch (e) {
+    if (e instanceof ApiError && e.forbidden) {
+      return { error: "You do not have permission to create roles. Ask an administrator to give you the admin role." };
+    }
     return { error: e instanceof Error ? e.message : "Could not create the role." };
   }
   toast.success(`Role "${name}" created.`);

@@ -20,7 +20,7 @@ function SkipLink() {
  * (expandable to a drawer), and a top bar with a drawer on mobile.
  * One main landmark, one skip link, focus moves to the page title on navigation.
  */
-export function ConsoleShell({ username, children }: { username: string; children: ReactNode }) {
+export function ConsoleShell({ username, admin = false, children }: { username: string; admin?: boolean; children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { pathname } = useLocation();
   const firstRender = useRef(true);
@@ -44,7 +44,7 @@ export function ConsoleShell({ username, children }: { username: string; childre
         <div className="mb-6 px-3">
           <Wordmark to="/overview" />
         </div>
-        <SidebarNav variant="full" username={username} />
+        <SidebarNav variant="full" username={username} admin={admin} />
       </aside>
 
       {/* Tablet: 64px icon rail */}
@@ -59,7 +59,7 @@ export function ConsoleShell({ username, children }: { username: string; childre
           <PanelLeft size={16} strokeWidth={1.5} aria-hidden="true" />
           <span className="sr-only">Expand navigation</span>
         </button>
-        <SidebarNav variant="rail" username={username} />
+        <SidebarNav variant="rail" username={username} admin={admin} />
       </aside>
 
       {/* Mobile: top bar */}
@@ -86,7 +86,7 @@ export function ConsoleShell({ username, children }: { username: string; childre
                 <X size={20} strokeWidth={1.5} aria-hidden="true" />
               </Dialog.Close>
             </div>
-            <SidebarNav variant="drawer" username={username} />
+            <SidebarNav variant="drawer" username={username} admin={admin} />
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

@@ -1,10 +1,17 @@
 package middleware
 
 import (
+	"errors"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
 	"github.com/privinux/privinux/pkg/auth"
+	"github.com/privinux/privinux/pkg/db"
+	"github.com/privinux/privinux/pkg/models"
 )
 
 // GinJWTMiddleware authenticates API requests using either the Authorization bearer
@@ -31,14 +38,52 @@ func GinJWTMiddleware() gin.HandlerFunc {
 	}
 }
 
-// RequireAdmin guards admin-only API routes.
+// RequireAdmin guards admin-only API routes. It must run after GinJWTMiddleware.
 //
-// TODO(rbac): real admin RBAC does not exist yet (docs/PROJECT_STATUS.md, P1). This is the
-// single place a role check belongs: load the user (c.GetString("userID")), verify they
-// hold an admin role, otherwise respond 403 {"error": "Forbidden"} and c.Abort().
-// Until then any authenticated user passes, same as the existing /admin/* HTML routes.
+// The user's roles are read from the database on every request, never from the token, so
+// removing the admin role takes effect immediately. The outcomes are:
+//
+//	401  no authenticated user in the request context
+//	403  the user does not exist or does not hold the admin role
+//	500  the roles could not be read (never treated as "not an admin" and never as access)
 func RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.Next()
+		value, _ := c.Get("userID")
+		idString, ok := value.(string)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+			c.Abort()
+			return
+		}
+
+		userID, err := uuid.Parse(idString)
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user ID"})
+			c.Abort()
+			return
+		}
+
+		var user models.User
+		switch err := db.DB.Preload("Roles").First(&user, "id = ?", userID).Error; {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
+			c.Abort()
+			return
+		case err != nil:
+			log.Printf("RequireAdmin: could not load user %s: %v", userID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+			c.Abort()
+			return
+		}
+
+		for _, role := range user.Roles {
+			if role.Name == models.AdminRoleName {
+				c.Next()
+				return
+			}
+		}
+
+		c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
+		c.Abort()
 	}
 }

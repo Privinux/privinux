@@ -3,7 +3,7 @@ import { LogOut } from "lucide-react";
 import { Form, NavLink } from "react-router";
 import { Button } from "~/components/button";
 import { cn } from "~/lib/cn";
-import { consoleNav, type NavEntry } from "~/lib/nav";
+import { navFor, type NavEntry } from "~/lib/nav";
 
 export type NavVariant = "full" | "rail" | "drawer";
 
@@ -48,13 +48,13 @@ export function NavItem({ entry, variant }: { entry: NavEntry; variant: NavVaria
   );
 }
 
-/** Both sections plus the signed-in user and Sign out. */
-export function SidebarNav({ variant, username }: { variant: NavVariant; username: string }) {
+/** The sections this user may see (Administration only for admins), plus the signed-in user and Sign out. */
+export function SidebarNav({ variant, username, admin }: { variant: NavVariant; username: string; admin: boolean }) {
   const rail = variant === "rail";
   return (
     <nav aria-label="Primary" className="flex h-full min-h-0 flex-col">
       <div className="flex-1 overflow-y-auto">
-        {consoleNav.map((group) => (
+        {navFor(admin).map((group) => (
           <div key={group.label} className="mb-6 last:mb-0">
             {rail ? (
               <div aria-hidden="true" className="mx-3 mb-2 h-px bg-border" />

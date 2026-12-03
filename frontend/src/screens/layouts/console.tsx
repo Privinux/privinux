@@ -2,6 +2,7 @@ import { Outlet, useLoaderData } from "react-router";
 import { ConsoleShell } from "~/components/app-shell";
 import { Skeleton, SkeletonRegion } from "~/components/skeleton";
 import type { Profile } from "~/lib/api";
+import { isAdmin } from "~/lib/roles";
 import { requireProfile } from "~/lib/session";
 import type { Route } from "./+types/console";
 
@@ -26,7 +27,7 @@ export function HydrateFallback() {
 export default function ConsoleLayout() {
   const user = useLoaderData<typeof clientLoader>();
   return (
-    <ConsoleShell username={user.username}>
+    <ConsoleShell username={user.username} admin={isAdmin(user)}>
       <Outlet context={user satisfies Profile} />
     </ConsoleShell>
   );

@@ -18,6 +18,10 @@ export class ApiError extends Error {
   get unauthenticated() {
     return this.status === 401;
   }
+  /** The user is signed in but lacks the role this request needs (for example, not an admin). */
+  get forbidden() {
+    return this.status === 403;
+  }
   /** The server has no such route (not built yet) or refused the method. */
   get notAvailable() {
     return this.status === 404 || this.status === 405 || this.status === 501;

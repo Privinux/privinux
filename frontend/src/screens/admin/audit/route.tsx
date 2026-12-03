@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLoaderData, useRevalidator } from "react-router";
+import { AccessDenied } from "~/components/access-denied";
 import { Badge } from "~/components/badge";
 import { Button } from "~/components/button";
 import { DataTable, TableError, type Column } from "~/components/data-table";
@@ -48,7 +49,9 @@ export default function Audit() {
   return (
     <>
       <PageHeader title="Audit log" description="System activity and user actions." />
-      {data.status === "unavailable" ? (
+      {data.status === "forbidden" ? (
+        <AccessDenied what="the audit log" />
+      ) : data.status === "unavailable" ? (
         <EmptyState notAvailable title="Audit log">
           The API does not return audit events yet.
         </EmptyState>
