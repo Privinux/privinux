@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
 
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cobra"
@@ -30,13 +29,8 @@ var serveCmd = &cobra.Command{
 				err, auth.SecretEnvVar, auth.MinSecretBytes)
 		}
 
-		dsn := os.Getenv("DATABASE_URL")
-		if dsn == "" {
-			// PostgreSQL (local dev): host=localhost user=privinux password=privinux dbname=privinux port=5432 sslmode=disable
-			// Oracle Autonomous (Free Tier): oracle://user:pass@host:1521/service?sslmode=verify
-			dsn = "host=localhost user=privinux password=privinux dbname=privinux port=5432 sslmode=disable"
-		}
-		db.InitDB(dsn)
+		cfg := loadConfig()
+		db.InitDB(cfg.databaseURL)
 
 		r := gin.Default()
 
@@ -44,8 +38,8 @@ var serveCmd = &cobra.Command{
 		api := r.Group("/api")
 		handlers.RegisterAPIRoutes(api)
 
-		fmt.Println("Starting Privinux server on :8080...")
-		log.Fatal(r.Run(":8080"))
+		fmt.Printf("Starting Privinux server on %s...\n", cfg.listenAddr)
+		log.Fatal(r.Run(cfg.listenAddr))
 	},
 }
 
