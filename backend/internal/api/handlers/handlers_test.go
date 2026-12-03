@@ -52,7 +52,7 @@ func setup(t *testing.T) *gin.Engine {
 		t.Fatal(err)
 	}
 	sqlDB.SetMaxOpenConns(1) // each connection to :memory: is its own database
-	if err := testDB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}); err != nil {
+	if err := testDB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}, &models.RevokedToken{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.DB = testDB
@@ -639,5 +639,54 @@ func TestRoleManagementRBAC(t *testing.T) {
 	w = do(r, "POST", "/api/assign-role", `{}`, nil)
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("no auth assign role: expected 401, got %d", w.Code)
+	}
+}
+
+// TestLogoutRevokesToken verifies that logout invalidates the token server-side.
+func TestLogoutRevokesToken(t *testing.T) {
+	r := setup(t)
+	u := mkUser(t, "alice", "alice@example.com", baseTime)
+	tok := tokenFor(t, u)
+
+	// First, verify the token works
+	w := do(r, "GET", "/api/profile", "", bearer(tok))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 before logout, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Logout
+	w = do(r, "POST", "/api/logout", "", bearer(tok))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 on logout, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Token should now be rejected
+	w = do(r, "GET", "/api/profile", "", bearer(tok))
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401 after logout, got %d: %s", w.Code, w.Body.String())
+	}
+	if e := decode[map[string]string](t, w); e["error"] != "token has been revoked" {
+		t.Errorf("expected 'token has been revoked' error, got %s", w.Body.String())
+	}
+
+	// Cookie-based logout also revokes
+	u2 := mkUser(t, "bob", "bob@example.com", baseTime.Add(time.Hour))
+	tok2 := tokenFor(t, u2)
+	w = do(r, "POST", "/api/logout", "", cookie(tok2))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 on cookie logout, got %d", w.Code)
+	}
+	w = do(r, "GET", "/api/profile", "", cookie(tok2))
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401 after cookie logout, got %d: %s", w.Code, w.Body.String())
+	}
+	if e := decode[map[string]string](t, w); e["error"] != "token has been revoked" {
+		t.Errorf("expected 'token has been revoked' error, got %s", w.Body.String())
+	}
+
+	// Logout without token still works (idempotent)
+	w = do(r, "POST", "/api/logout", "", nil)
+	if w.Code != http.StatusNoContent {
+		t.Errorf("expected 204 on logout without token, got %d", w.Code)
 	}
 }

@@ -27,7 +27,8 @@ func GinJWTMiddleware() gin.HandlerFunc {
 
 		claims, err := auth.ValidateJWT(tokenString)
 		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid token"})
+			// Return the actual error message (safe for auth errors like "token has been revoked")
+			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			c.Abort()
 			return
 		}
