@@ -5,6 +5,11 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],
   resolve: { tsconfigPaths: true },
+  // Pre-bundle these at startup. Otherwise Vite finds them on first use and
+  // reloads the page in the middle of a flow.
+  optimizeDeps: {
+    include: ["@base-ui/react/alert-dialog", "@base-ui/react/dialog", "@base-ui/react/toast", "@base-ui/react/tooltip", "lucide-react", "qrcode"],
+  },
   server: {
     port: 5173,
     // The production frontend container proxies /api to the backend.
