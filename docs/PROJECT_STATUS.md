@@ -21,23 +21,23 @@ Linux-native IAM + PAM platform (no Active Directory): central identity, authent
 
 ## 3. Architecture map
 
-```
-cmd/            cobra CLI: `serve` (Gin on :8080), `admin create-user` (stub)
-pkg/db          GORM init (Postgres; Oracle attempt), AutoMigrate User/Role/Policy/AuditLog
-pkg/models      User, Role, Policy, AuditLog (UUID PKs, soft delete on User/AuditLog)
-pkg/auth        bcrypt, JWT HS256 (24h), cookie AuthMiddleware (HTML pages)
-pkg/middleware  Bearer-token Gin middleware (API)
-pkg/handlers    Register, Login, GetProfile, UpdateProfile, Create/AssignRole, EnableMFA/VerifyMFA, RequestSSHCert, ListUsers/ListAuditLogs (redirect shims)
-pkg/sshca       generates CA (RSA 2048) and signs 24h SSH user certs
-pkg/audit       LogAction -> audit_logs
-pkg/web         HTML routes + form POST routes (templates in web/templates)
-pam/            C PAM module (libcurl -> POST /login)
-nss/            C NSS module (all stubs return NOTFOUND)
-k8s/            single Deployment + ClusterIP Service
-Dockerfile, .github/workflows/ci.yml (go test only)
-```
+Layout since the repository restructure (2026-12-04). See `CLAUDE.md` for where new code goes.
 
-Route surface:
+```
+backend/cmd/privinux          entry point (calls cli.Main)
+backend/internal/cli          cobra CLI: `serve`, `admin create-user`
+backend/internal/config       environment settings shared by all commands
+backend/internal/api          HTTP layer: handlers/ (routes.go + one file per resource), middleware/ (JWT, RequireAdmin)
+backend/internal/auth         bcrypt, JWT HS256 (24h), required JWT_SECRET, auth cookie helpers
+backend/internal/audit        LogAction -> audit_logs
+backend/internal/sshca        generates CA (RSA 2048) and signs 24h SSH user certs
+backend/internal/models       User, Role, Policy, AuditLog (UUID PKs, soft delete on User/AuditLog)
+backend/internal/db           GORM init (PostgreSQL; experimental Oracle behind -tags oracle), AutoMigrate
+frontend/                     React web UI (the old Go templates and pkg/web are gone)
+host/pam, host/nss            C PAM and NSS modules for Linux hosts
+deploy/k8s                    single Deployment + ClusterIP Service
+.github/workflows             CI, security scans, PR title check, Scorecard, release
+``` surface:
 - Web: `/`, `/login`, `/register`, `/dashboard`, `/profile`, `/profile/edit`, `/ssh-cert`, `/enable-mfa`, `/roles`, `/audit`, `/admin/users`, `/admin/audit`, `/logout`; POST `/login`, `/register`, `/ssh-cert`, `/enable-mfa`, `/verify-mfa`, `/profile/edit`.
 - API (`/api`, Bearer JWT): POST `/register`, `/login`, `/roles`, `/assign-role`, `/ssh-cert`, `/enable-mfa`, `/verify-mfa`; GET `/profile`.
 
@@ -68,7 +68,7 @@ Route surface:
 
 There is no roadmap file. The "plans" that exist are:
 
-1. `.github/copilot-instructions.md` scaffolding checklist: everything checked except "Install Required Extensions" (not applicable). It marks "Compile the Project" done, which is no longer true.
+1. `.github/copilot-instructions.md` scaffolding checklist (removed in the restructure; `CLAUDE.md` replaces it).
 2. In-code TODOs:
    - `pkg/handlers/admin.go`: proper role checking.
    - `nss/privinux_nss.c`: query Privinux API for user info; implement getpwuid.

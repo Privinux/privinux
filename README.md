@@ -16,10 +16,9 @@ Privinux is a modern IAM and PAM platform designed specifically for Linux-first 
 
 ## Getting Started
 
-1. Install Go 1.21+
-2. Clone the repository
-3. Run `go mod tidy`
-4. Build: `go build ./cmd`
+1. Install Go (the version in `backend/go.mod`) and PostgreSQL
+2. Clone the repository and `cd backend`
+3. Build: `go build -o privinux ./cmd/privinux`
 5. Set a signing secret: `export JWT_SECRET="$(openssl rand -base64 48)"`. The server refuses to start without a `JWT_SECRET` of at least 32 bytes, and there is no default. Changing it signs everyone out.
 6. Run: `./privinux serve`
 7. Create the first administrator. Admin pages and the role APIs need the `admin` role, and there is no other way to get it on a fresh install. The password is read from standard input so it never appears in the process list or shell history:
@@ -39,18 +38,18 @@ The web UI is a React app in `frontend/`. The Go server only serves the API unde
 3. `npm run dev`
 4. Open http://localhost:5173 (the dev server proxies `/api` to the Go server on port 8080)
 
-## API
+## Repository layout
 
-All endpoints under /api/...
+- `backend/`: Go API server. `cmd/privinux` is the entry point; `internal/` holds the CLI, config, HTTP API (`internal/api`), and domain packages (`auth`, `audit`, `sshca`). All endpoints are under `/api`.
+- `frontend/`: React web UI.
+- `host/pam/`, `host/nss/`: PAM and NSS modules (C) installed on Linux hosts.
+- `deploy/k8s/`: Kubernetes manifests.
+- `docs/`: Project status and design documents.
+- `CLAUDE.md`: Conventions and workflow for contributors and AI coding agents.
 
-- `cmd/`: Main applications
-- `pkg/`: Shared packages
-- `internal/`: Internal application code
-- `api/`: API definitions
-- `pam/`: PAM module (C)
-- `nss/`: NSS module (C)
-- `k8s/`: Kubernetes manifests
-- `docs/`: Documentation
+## Contributing
+
+One issue per branch and pull request, Conventional Commits, and tests that fail without the change. See `CLAUDE.md` for the full workflow. CI runs build, vet, lint, tests with the race detector, the frontend typecheck, tests and build, a container build, and security scans on every pull request.
 
 ## License
 
