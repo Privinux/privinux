@@ -4,7 +4,7 @@ import { Button } from "~/components/button";
 import { Field, FormError, Input } from "~/components/field";
 import { api, ApiError } from "~/lib/api";
 import { redirectIfSignedIn } from "~/lib/session";
-import { AuthFrame } from "../auth-frame";
+import { AuthFrame } from "~/components/auth-frame";
 import type { Route } from "./+types/route";
 
 export const meta: Route.MetaFunction = () => [{ title: "Sign in · Privinux" }];

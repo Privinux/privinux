@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import type { Route } from "./+types/redirects";
+import type { Route } from "./+types/route";
 
 // Old Go-template paths. Removed with the old UI in phase 6.
 // Note: the old /profile showed the dashboard. In this app /profile is the

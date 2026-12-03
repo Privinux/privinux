@@ -30,12 +30,12 @@ export default [
   ]),
 
   // Old template paths
-  route("dashboard", "screens/redirects.tsx", { id: "old-dashboard" }),
-  route("ssh-cert", "screens/redirects.tsx", { id: "old-ssh-cert" }),
-  route("enable-mfa", "screens/redirects.tsx", { id: "old-enable-mfa" }),
-  route("profile/edit", "screens/redirects.tsx", { id: "old-profile-edit" }),
-  route("audit", "screens/redirects.tsx", { id: "old-audit" }),
-  route("roles", "screens/redirects.tsx", { id: "old-roles" }),
+  route("dashboard", "screens/redirects/route.tsx", { id: "old-dashboard" }),
+  route("ssh-cert", "screens/redirects/route.tsx", { id: "old-ssh-cert" }),
+  route("enable-mfa", "screens/redirects/route.tsx", { id: "old-enable-mfa" }),
+  route("profile/edit", "screens/redirects/route.tsx", { id: "old-profile-edit" }),
+  route("audit", "screens/redirects/route.tsx", { id: "old-audit" }),
+  route("roles", "screens/redirects/route.tsx", { id: "old-roles" }),
 
-  route("*", "screens/not-found.tsx"),
+  route("*", "screens/not-found/route.tsx"),
 ] satisfies RouteConfig;

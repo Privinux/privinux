@@ -11,7 +11,7 @@ import { Panel } from "~/components/panel";
 import { api, type AuditEvent, type Page } from "~/lib/api";
 import { loadPage } from "~/lib/load-page";
 import { formatLocal, formatUtc } from "~/lib/time";
-import { useLoadMore } from "~/lib/use-load-more";
+import { useLoadMore } from "~/hooks/use-load-more";
 import type { Route } from "./+types/route";
 
 export const meta: Route.MetaFunction = () => [{ title: "Audit log · Privinux" }];

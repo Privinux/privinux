@@ -10,7 +10,7 @@ import { toast } from "~/components/toast";
 import { api, ApiError } from "~/lib/api";
 import { checkPublicKey, readCertificate, SUPPORTED_KEY_TYPES, type KeyCheck } from "~/lib/ssh";
 import { formatLocal, formatRemaining, formatUtc } from "~/lib/time";
-import { useNow } from "~/lib/use-now";
+import { useNow } from "~/hooks/use-now";
 import type { Route } from "./+types/route";
 
 export const meta: Route.MetaFunction = () => [{ title: "SSH certificates · Privinux" }];
