@@ -13,11 +13,25 @@ var DB *gorm.DB
 
 func InitDB(dsn string) {
 	var err error
-	DB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	var dialector gorm.Dialector
+
+	if isOracleDSN(dsn) {
+		dialector, err = openOracleDialector(dsn)
+		if err != nil {
+			log.Fatal("Failed to connect to Oracle:", err)
+		}
+	} else {
+		// Default to PostgreSQL
+		dialector = postgres.Open(dsn)
+	}
+
+	DB, err = gorm.Open(dialector, &gorm.Config{})
 	if err != nil {
 		log.Fatal("Failed to connect to database:", err)
 	}
 
 	// Auto-migrate
-	DB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{})
+	if err := DB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}); err != nil {
+		log.Fatal("Failed to migrate database:", err)
+	}
 }
