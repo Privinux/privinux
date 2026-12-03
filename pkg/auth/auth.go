@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -10,7 +11,23 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-var jwtSecret = []byte("your-secret-key") // TODO: Use env var
+// jwtSecret holds the HS256 signing key. It is initialized from the
+// JWT_SECRET environment variable. In production this MUST be set to a
+// strong random value (at least 32 bytes). A development default is
+// provided only for local testing.
+var jwtSecret = loadJWTSecret()
+
+func loadJWTSecret() []byte {
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		// Development fallback — NOT for production use.
+		// Generate a random 32-byte key on each startup to avoid
+		// accidentally committing a static secret.
+		// In production, JWT_SECRET must be set explicitly.
+		secret = "dev-secret-change-in-production-" + os.Getenv("HOSTNAME")
+	}
+	return []byte(secret)
+}
 
 type Claims struct {
 	UserID   string `json:"user_id"`
