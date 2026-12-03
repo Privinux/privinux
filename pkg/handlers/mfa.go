@@ -56,13 +56,7 @@ func EnableMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// For web requests, redirect to MFA setup page with secret
-	if r.Header.Get("Content-Type") == "application/x-www-form-urlencoded" {
-		http.Redirect(w, r, "/enable-mfa?secret="+key.Secret(), http.StatusSeeOther)
-		return
-	}
-
-	// For API requests, return JSON
+	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"secret": key.Secret(),
 		"url":    key.URL(),
@@ -70,49 +64,26 @@ func EnableMFA(w http.ResponseWriter, r *http.Request) {
 }
 
 func VerifyMFA(w http.ResponseWriter, r *http.Request) {
-	var code, secret string
-
-	if r.Header.Get("Content-Type") == "application/x-www-form-urlencoded" {
-		// Web form input
-		if err := r.ParseForm(); err != nil {
-			http.Error(w, "Invalid input", http.StatusBadRequest)
-			return
-		}
-		code = r.FormValue("code")
-		secret = r.FormValue("secret")
-	} else {
-		// JSON API input
-		var req struct {
-			Code   string `json:"code"`
-			Secret string `json:"secret"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "Invalid input", http.StatusBadRequest)
-			return
-		}
-		code = req.Code
-		secret = req.Secret
+	var req struct {
+		Code   string `json:"code"`
+		Secret string `json:"secret"`
 	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid input", http.StatusBadRequest)
+		return
+	}
+	code, secret := req.Code, req.Secret
 
 	if code == "" || secret == "" {
 		http.Error(w, "Code and secret are required", http.StatusBadRequest)
 		return
 	}
 
-	if totp.Validate(code, secret) {
-		// For web requests, redirect with success
-		if r.Header.Get("Content-Type") == "application/x-www-form-urlencoded" {
-			http.Redirect(w, r, "/enable-mfa?success=MFA enabled successfully", http.StatusSeeOther)
-			return
-		}
-		// For API requests, return JSON
-		json.NewEncoder(w).Encode(map[string]string{"valid": "true"})
-	} else {
-		// For web requests, redirect with error
-		if r.Header.Get("Content-Type") == "application/x-www-form-urlencoded" {
-			http.Redirect(w, r, "/enable-mfa?secret="+secret+"&error=Invalid verification code", http.StatusSeeOther)
-			return
-		}
+	if !totp.Validate(code, secret) {
 		http.Error(w, "Invalid code", http.StatusUnauthorized)
+		return
 	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"valid": "true"})
 }

@@ -11,21 +11,9 @@ import (
 
 func CreateRole(w http.ResponseWriter, r *http.Request) {
 	var role models.Role
-
-	if r.Header.Get("Content-Type") == "application/x-www-form-urlencoded" {
-		// Web form input
-		if err := r.ParseForm(); err != nil {
-			http.Error(w, "Invalid input", http.StatusBadRequest)
-			return
-		}
-		role.Name = r.FormValue("name")
-		role.Description = r.FormValue("description")
-	} else {
-		// JSON API input
-		if err := json.NewDecoder(r.Body).Decode(&role); err != nil {
-			http.Error(w, "Invalid input", http.StatusBadRequest)
-			return
-		}
+	if err := json.NewDecoder(r.Body).Decode(&role); err != nil {
+		http.Error(w, "Invalid input", http.StatusBadRequest)
+		return
 	}
 
 	if role.Name == "" {
@@ -38,13 +26,7 @@ func CreateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// For web requests, redirect back with success
-	if r.Header.Get("Content-Type") == "application/x-www-form-urlencoded" {
-		http.Redirect(w, r, "/roles?success=Role created successfully", http.StatusSeeOther)
-		return
-	}
-
-	// For API requests, return JSON
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(role)
 }
