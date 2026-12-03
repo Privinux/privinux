@@ -4,7 +4,10 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/privinux/privinux/pkg/auth"
+	"github.com/privinux/privinux/pkg/db"
+	"github.com/privinux/privinux/pkg/models"
 )
 
 // GinJWTMiddleware authenticates API requests using either the Authorization bearer
@@ -33,12 +36,46 @@ func GinJWTMiddleware() gin.HandlerFunc {
 
 // RequireAdmin guards admin-only API routes.
 //
-// TODO(rbac): real admin RBAC does not exist yet (docs/PROJECT_STATUS.md, P1). This is the
-// single place a role check belongs: load the user (c.GetString("userID")), verify they
-// hold an admin role, otherwise respond 403 {"error": "Forbidden"} and c.Abort().
-// Until then any authenticated user passes, same as the existing /admin/* HTML routes.
+// It loads the authenticated user from the database and verifies they hold
+// a role with Name="admin". If not, responds 403 Forbidden.
 func RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		userIDStr, exists := c.Get("userID")
+		if !exists {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+			c.Abort()
+			return
+		}
+
+		userID, err := uuid.Parse(userIDStr.(string))
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user ID"})
+			c.Abort()
+			return
+		}
+
+		var user models.User
+		if err := db.DB.Preload("Roles").First(&user, "id = ?", userID).Error; err != nil {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
+			c.Abort()
+			return
+		}
+
+		// Check if user has admin role
+		isAdmin := false
+		for _, role := range user.Roles {
+			if role.Name == "admin" {
+				isAdmin = true
+				break
+			}
+		}
+
+		if !isAdmin {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden"})
+			c.Abort()
+			return
+		}
+
 		c.Next()
 	}
 }

@@ -18,13 +18,16 @@ func RegisterAPIRoutes(api *gin.RouterGroup) {
 	// Authenticated (bearer header or session cookie)
 	api.GET("/profile", jwt, GetProfile)
 	api.PUT("/profile", jwt, APIUpdateProfile)
-	api.POST("/roles", jwt, gin.WrapF(CreateRole))
-	api.POST("/assign-role", jwt, gin.WrapF(AssignRole))
 	api.POST("/ssh-cert", jwt, gin.WrapF(RequestSSHCert))
 	api.POST("/enable-mfa", jwt, gin.WrapF(EnableMFA))
 
-	// Admin (authenticated; RequireAdmin is the TODO(rbac) hook)
-	admin := api.Group("/admin", jwt, middleware.RequireAdmin())
-	admin.GET("/users", APIListUsers)
-	admin.GET("/audit", APIListAuditLogs)
+	// Admin-only role management
+	admin := api.Group("", jwt, middleware.RequireAdmin())
+	admin.POST("/roles", gin.WrapF(CreateRole))
+	admin.POST("/assign-role", gin.WrapF(AssignRole))
+
+	// Admin (authenticated; RequireAdmin enforces admin role)
+	adminAPI := api.Group("/admin", jwt, middleware.RequireAdmin())
+	adminAPI.GET("/users", APIListUsers)
+	adminAPI.GET("/audit", APIListAuditLogs)
 }

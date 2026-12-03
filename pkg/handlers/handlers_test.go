@@ -487,3 +487,161 @@ func TestAdminAuditPagingAndFilters(t *testing.T) {
 		t.Errorf("no auth: expected 401, got %d", w.Code)
 	}
 }
+
+// TestAdminRBACEnforcement verifies that admin routes require admin role.
+func TestAdminRBACEnforcement(t *testing.T) {
+	r := setup(t)
+
+	// Create a regular user (no admin role)
+	regular := mkUser(t, "regular", "regular@example.com", baseTime)
+	regularTok := bearer(tokenFor(t, regular))
+
+	// Create an admin user
+	admin := mkUser(t, "admin", "admin@example.com", baseTime.Add(time.Hour))
+	adminRole := models.Role{Name: "admin", Description: "Administrators"}
+	db.DB.Create(&adminRole)
+	db.DB.Model(&admin).Association("Roles").Append(&adminRole)
+	adminTok := bearer(tokenFor(t, admin))
+
+	// Regular user cannot access /api/admin/users
+	w := do(r, "GET", "/api/admin/users", "", regularTok)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("regular user: expected 403, got %d: %s", w.Code, w.Body.String())
+	}
+	if e := decode[map[string]string](t, w); e["error"] != "Forbidden" {
+		t.Errorf("expected error 'Forbidden', got %s", w.Body.String())
+	}
+
+	// Regular user cannot access /api/admin/audit
+	w = do(r, "GET", "/api/admin/audit", "", regularTok)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("regular user audit: expected 403, got %d", w.Code)
+	}
+
+	// Admin user CAN access /api/admin/users
+	w = do(r, "GET", "/api/admin/users", "", adminTok)
+	if w.Code != http.StatusOK {
+		t.Errorf("admin user: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Admin user CAN access /api/admin/audit
+	w = do(r, "GET", "/api/admin/audit", "", adminTok)
+	if w.Code != http.StatusOK {
+		t.Errorf("admin user audit: expected 200, got %d", w.Code)
+	}
+
+	// Unauthenticated requests still get 401
+	w = do(r, "GET", "/api/admin/users", "", nil)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("no auth: expected 401, got %d", w.Code)
+	}
+}
+
+// TestRoleManagementRBAC verifies that role endpoints require admin role.
+func TestRoleManagementRBAC(t *testing.T) {
+	r := setup(t)
+
+	// Create a regular user (no admin role)
+	regular := mkUser(t, "regular", "regular@example.com", baseTime)
+	regularTok := bearer(tokenFor(t, regular))
+
+	// Create an admin user
+	admin := mkUser(t, "admin", "admin@example.com", baseTime.Add(time.Hour))
+	adminRole := models.Role{Name: "admin", Description: "Administrators"}
+	db.DB.Create(&adminRole)
+	db.DB.Model(&admin).Association("Roles").Append(&adminRole)
+	adminTok := bearer(tokenFor(t, admin))
+
+	// Regular user cannot create a role
+	w := do(r, "POST", "/api/roles", `{"name":"test-role","description":"Test"}`, regularTok)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("regular user create role: expected 403, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Regular user cannot assign a role
+	w = do(r, "POST", "/api/assign-role", `{"user_id":"`+regular.ID.String()+`","role_id":"`+adminRole.ID.String()+`"}`, regularTok)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("regular user assign role: expected 403, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Admin user CAN create a role
+	w = do(r, "POST", "/api/roles", `{"name":"new-role","description":"New Role"}`, adminTok)
+	if w.Code != http.StatusCreated {
+		t.Errorf("admin create role: expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	var createdRole models.Role
+	decode[models.Role](t, w)
+	db.DB.First(&createdRole, "name = ?", "new-role")
+	if createdRole.Name != "new-role" {
+		t.Errorf("role not persisted: %+v", createdRole)
+	}
+
+	// Admin user CAN assign a role
+	anotherUser := mkUser(t, "another", "another@example.com", baseTime.Add(2*time.Hour))
+	w = do(r, "POST", "/api/assign-role", `{"user_id":"`+anotherUser.ID.String()+`","role_id":"`+createdRole.ID.String()+`"}`, adminTok)
+	if w.Code != http.StatusOK {
+		t.Errorf("admin assign role: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var assignedRole struct {
+		Message string `json:"message"`
+	}
+	decode[assignedRole](t, w)
+	if assignedRole.Message != "Role assigned" {
+		t.Errorf("unexpected response: %s", w.Body.String())
+	}
+
+	// Verify role was assigned
+	var storedUser models.User
+	db.DB.Preload("Roles").First(&storedUser, "id = ?", anotherUser.ID)
+	found := false
+	for _, r := range storedUser.Roles {
+		if r.Name == "new-role" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("role not assigned to user: %+v", storedUser.Roles)
+	}
+
+	// Unauthenticated requests get 401
+	w = do(r, "POST", "/api/roles", `{"name":"x"}`, nil)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("no auth create role: expected 401, got %d", w.Code)
+	}
+	w = do(r, "POST", "/api/assign-role", `{}`, nil)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("no auth assign role: expected 401, got %d", w.Code)
+	}
+}
+
+// TestCookieAndBearerAuth tests that admin routes now require admin role.
+func TestCookieAndBearerAuth(t *testing.T) {
+	r := setup(t)
+	u := mkUser(t, "alice", "alice@example.com", baseTime)
+	tok := tokenFor(t, u)
+
+	if w := do(r, "GET", "/api/profile", "", cookie(tok)); w.Code != http.StatusOK {
+		t.Errorf("cookie auth: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if w := do(r, "GET", "/api/profile", "", bearer(tok)); w.Code != http.StatusOK {
+		t.Errorf("bearer auth: expected 200, got %d", w.Code)
+	}
+	w := do(r, "GET", "/api/profile", "", nil)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("no auth: expected 401, got %d", w.Code)
+	}
+	if e := decode[map[string]string](t, w); e["error"] == "" {
+		t.Errorf("expected JSON error body, got %s", w.Body.String())
+	}
+	if w := do(r, "GET", "/api/profile", "", cookie("garbage")); w.Code != http.StatusUnauthorized {
+		t.Errorf("bad cookie: expected 401, got %d", w.Code)
+	}
+	// Admin routes now require admin role (not just auth)
+	if w := do(r, "GET", "/api/admin/users", "", cookie(tok)); w.Code != http.StatusForbidden {
+		t.Errorf("admin users with regular user cookie: expected 403, got %d", w.Code)
+	}
+	if w := do(r, "GET", "/api/admin/users", "", nil); w.Code != http.StatusUnauthorized {
+		t.Errorf("admin users without auth: expected 401, got %d", w.Code)
+	}
+}
