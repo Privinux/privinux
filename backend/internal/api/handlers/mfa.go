@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 
@@ -9,6 +11,20 @@ import (
 	"github.com/privinux/privinux/backend/internal/db"
 	"github.com/privinux/privinux/backend/internal/models"
 )
+
+// generateRecoveryCodes generates n random recovery codes.
+func generateRecoveryCodes(n int) ([]string, error) {
+	codes := make([]string, n)
+	for i := 0; i < n; i++ {
+		// Generate 8 bytes = 16 hex chars per code
+		b := make([]byte, 8)
+		if _, err := rand.Read(b); err != nil {
+			return nil, err
+		}
+		codes[i] = "privinux-" + hex.EncodeToString(b)
+	}
+	return codes, nil
+}
 
 func EnableMFA(w http.ResponseWriter, r *http.Request) {
 	var userID string
@@ -56,6 +72,13 @@ func EnableMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Store the secret on the user (but don't enable MFA yet - wait for verify)
+	user.TotpSecret = key.Secret()
+	if err := db.DB.Model(&user).Update("totp_secret", user.TotpSecret).Error; err != nil {
+		http.Error(w, "Error saving TOTP secret", http.StatusInternalServerError)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"secret": key.Secret(),
@@ -64,6 +87,34 @@ func EnableMFA(w http.ResponseWriter, r *http.Request) {
 }
 
 func VerifyMFA(w http.ResponseWriter, r *http.Request) {
+	// Require authentication
+	var userID string
+	authHeader := r.Header.Get("Authorization")
+	if authHeader != "" {
+		tokenString := authHeader
+		if len(authHeader) > 7 && authHeader[:7] == "Bearer " {
+			tokenString = authHeader[7:]
+		}
+		claims, err := auth.ValidateJWT(tokenString)
+		if err != nil {
+			http.Error(w, "Invalid token", http.StatusUnauthorized)
+			return
+		}
+		userID = claims.UserID
+	} else {
+		cookie, err := r.Cookie("token")
+		if err != nil {
+			http.Error(w, "No authentication token", http.StatusUnauthorized)
+			return
+		}
+		claims, err := auth.ValidateJWT(cookie.Value)
+		if err != nil {
+			http.Error(w, "Invalid token", http.StatusUnauthorized)
+			return
+		}
+		userID = claims.UserID
+	}
+
 	var req struct {
 		Code   string `json:"code"`
 		Secret string `json:"secret"`
@@ -84,6 +135,39 @@ func VerifyMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Verify the secret matches what's stored
+	var user models.User
+	if err := db.DB.Where("id = ?", userID).First(&user).Error; err != nil {
+		http.Error(w, "User not found", http.StatusNotFound)
+		return
+	}
+	if user.TotpSecret != secret {
+		http.Error(w, "Secret mismatch", http.StatusBadRequest)
+		return
+	}
+
+	// Generate recovery codes
+	recoveryCodes, err := generateRecoveryCodes(10)
+	if err != nil {
+		http.Error(w, "Error generating recovery codes", http.StatusInternalServerError)
+		return
+	}
+	recoveryCodesJSON, _ := json.Marshal(recoveryCodes)
+
+	// Enable MFA and store recovery codes
+	user.MfaEnabled = true
+	user.RecoveryCodes = string(recoveryCodesJSON)
+	if err := db.DB.Model(&user).Updates(map[string]any{
+		"mfa_enabled":    true,
+		"recovery_codes": user.RecoveryCodes,
+	}).Error; err != nil {
+		http.Error(w, "Error enabling MFA", http.StatusInternalServerError)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"valid": "true"})
+	json.NewEncoder(w).Encode(map[string]string{
+		"valid":          "true",
+		"recovery_codes": string(recoveryCodesJSON),
+	})
 }
