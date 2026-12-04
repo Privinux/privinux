@@ -86,3 +86,27 @@ type RevokedToken struct {
 	ExpiresAt time.Time `gorm:"not null;index"`
 	CreatedAt time.Time
 }
+
+// SSHCertificate stores metadata about an issued SSH certificate.
+// Used for /overview display and future KRL revocation.
+type SSHCertificate struct {
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID      uuid.UUID `gorm:"type:uuid;not null;index"`
+	Serial      uint64    `gorm:"not null;uniqueIndex"`
+	KeyID       string    `gorm:"not null"`  // username
+	Principals  string    `gorm:"type:text"` // JSON array of principals
+	Extensions  string    `gorm:"type:text"` // JSON array of extensions
+	ValidAfter  time.Time `gorm:"not null"`
+	ValidBefore time.Time `gorm:"not null;index"`
+	PublicKeyFP string    `gorm:"not null"` // SHA256 fingerprint of the public key
+	Revoked     bool      `gorm:"default:false"`
+	RevokedAt   *time.Time
+	CreatedAt   time.Time
+}
+
+func (s *SSHCertificate) BeforeCreate(tx *gorm.DB) error {
+	if s.ID == uuid.Nil {
+		s.ID = uuid.New()
+	}
+	return nil
+}

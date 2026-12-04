@@ -5,11 +5,44 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
+	"os"
 	"testing"
 	"time"
 
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
+
+	"github.com/privinux/privinux/backend/internal/db"
+	"github.com/privinux/privinux/backend/internal/models"
 	"golang.org/x/crypto/ssh"
 )
+
+func TestMain(m *testing.M) {
+	// Set up in-memory database for tests
+	testDB, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		panic(err)
+	}
+	sqlDB, _ := testDB.DB()
+	sqlDB.SetMaxOpenConns(1)
+	if err := testDB.AutoMigrate(&models.User{}, &models.Role{}, &models.SSHCA{}, &models.SSHCertificate{}); err != nil {
+		panic(err)
+	}
+	db.DB = testDB
+
+	// Create test roles
+	roles := []models.Role{
+		{Name: "admin", Description: "Administrators"},
+		{Name: "developer", Description: "Developers"},
+		{Name: "user", Description: "Users"},
+		{Name: "service", Description: "Service accounts"},
+	}
+	for _, r := range roles {
+		db.DB.Create(&r)
+	}
+
+	os.Exit(m.Run())
+}
 
 func TestGenerateCACertReturnsValidPEM(t *testing.T) {
 	certPEM, keyPEM, err := GenerateCACert()

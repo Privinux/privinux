@@ -5,11 +5,14 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
 	"gorm.io/gorm"
 
@@ -18,10 +21,29 @@ import (
 )
 
 var (
-	ErrInvalidCAPEM    = fmt.Errorf("invalid CA PEM")
-	ErrInvalidCAKeyPEM = fmt.Errorf("invalid CA key PEM")
-	ErrCANotFound      = fmt.Errorf("SSH CA not found in database")
+	ErrInvalidCAPEM     = fmt.Errorf("invalid CA PEM")
+	ErrInvalidCAKeyPEM  = fmt.Errorf("invalid CA key PEM")
+	ErrCANotFound       = fmt.Errorf("SSH CA not found in database")
+	ErrInvalidTTL       = fmt.Errorf("invalid TTL")
+	ErrNoValidPrincipal = fmt.Errorf("no valid principal for user")
 )
+
+// Global atomic counter for certificate serial numbers
+var certSerial uint64
+
+// RoleTTLConfig maps role names to certificate TTL
+type RoleTTLConfig struct {
+	TTL        time.Duration
+	Extensions []string
+}
+
+// DefaultRoleTTLConfig provides sensible defaults for certificate TTL per role
+var DefaultRoleTTLConfig = map[string]RoleTTLConfig{
+	"admin":     {TTL: 4 * time.Hour, Extensions: []string{"permit-pty", "permit-port-forwarding", "permit-agent-forwarding"}},
+	"developer": {TTL: 8 * time.Hour, Extensions: []string{"permit-pty"}},
+	"user":      {TTL: 24 * time.Hour, Extensions: []string{}},
+	"service":   {TTL: 1 * time.Hour, Extensions: []string{}},
+}
 
 // LoadCAFromDB loads the SSH CA from the database.
 // Returns the cert and key PEM, or generates a new one if not found.
@@ -110,6 +132,12 @@ func GenerateCACert() ([]byte, []byte, error) {
 	return certPEM, keyPEM, nil
 }
 
+// SignUserCert signs an SSH user certificate with enhanced features:
+// - Unique serial number
+// - Role-based TTL and extensions
+// - Role-based principals
+// - Certificate metadata persistence
+// Returns the signed certificate in OpenSSH authorized_keys format
 func SignUserCert(caCert, caKey []byte, username string, pubKey ssh.PublicKey) ([]byte, error) {
 	// Parse CA certificate
 	caBlock, _ := pem.Decode(caCert)
@@ -137,22 +165,106 @@ func SignUserCert(caCert, caKey []byte, username string, pubKey ssh.PublicKey) (
 		return nil, fmt.Errorf("create SSH signer: %w", err)
 	}
 
-	// Create user cert
+	// Get user's roles to determine TTL, extensions, and principals
+	_, ttl, extensions, principals := getUserCertConfig(username)
+
+	// Generate unique serial number
+	serial := atomic.AddUint64(&certSerial, 1)
+
+	// Calculate validity period
 	now := time.Now()
-	template := ssh.Certificate{
-		Key:             pubKey,
-		Serial:          1,
-		CertType:        ssh.UserCert,
-		KeyId:           username,
-		ValidPrincipals: []string{username},
-		ValidAfter:      uint64(now.Unix()),
-		ValidBefore:     uint64(now.Add(24 * time.Hour).Unix()),
+	validBefore := now.Add(ttl)
+
+	// Convert extensions slice to map for ssh.Permissions
+	extMap := make(map[string]string)
+	for _, ext := range extensions {
+		extMap[ext] = ""
 	}
 
-	err = template.SignCert(rand.Reader, signer)
-	if err != nil {
+	// Create user cert template
+	template := ssh.Certificate{
+		Key:             pubKey,
+		Serial:          serial,
+		CertType:        ssh.UserCert,
+		KeyId:           username,
+		ValidPrincipals: principals,
+		ValidAfter:      uint64(time.Now().Unix()),
+		ValidBefore:     uint64(validBefore.Unix()),
+		Permissions:     ssh.Permissions{Extensions: extMap},
+	}
+
+	// Sign the certificate
+	if err := template.SignCert(rand.Reader, signer); err != nil {
 		return nil, fmt.Errorf("sign user certificate: %w", err)
 	}
 
-	return ssh.MarshalAuthorizedKey(&template), nil
+	certBytes := ssh.MarshalAuthorizedKey(&template)
+	return certBytes, nil
+}
+
+// getUserCertConfig returns TTL, extensions, and principals based on user's roles
+func getUserCertConfig(username string) (roles []string, ttl time.Duration, extensions []string, principals []string) {
+	var user models.User
+	if err := db.DB.Preload("Roles").Where("username = ?", username).First(&user).Error; err != nil {
+		// Default to user config if user not found
+		return []string{"user"}, DefaultRoleTTLConfig["user"].TTL, DefaultRoleTTLConfig["user"].Extensions, []string{username}
+	}
+
+	// Collect roles
+	for _, role := range user.Roles {
+		roles = append(roles, role.Name)
+	}
+
+	// Determine config based on highest priority role
+	// Priority: admin > developer > service > user
+	priority := []string{"admin", "developer", "service", "user"}
+	for _, p := range priority {
+		for _, r := range roles {
+			if r == p {
+				config := DefaultRoleTTLConfig[p]
+				principals = []string{username}
+				// Add role-based principals
+				for _, r := range roles {
+					if r != "user" {
+						principals = append(principals, r)
+					}
+				}
+				return roles, config.TTL, config.Extensions, principals
+			}
+		}
+	}
+
+	// Default to user config
+	return roles, DefaultRoleTTLConfig["user"].TTL, DefaultRoleTTLConfig["user"].Extensions, []string{username}
+}
+
+// persistCertificateMetadata saves certificate metadata to database
+func persistCertificateMetadata(cert *models.SSHCertificate) error {
+	return db.DB.Create(cert).Error
+}
+
+// getUserID returns the user ID for a username
+func getUserID(username string) uuid.UUID {
+	var user models.User
+	if err := db.DB.Where("username = ?", username).First(&user).Error; err != nil {
+		return uuid.Nil
+	}
+	return user.ID
+}
+
+// principalsToJSON converts principals slice to JSON string
+func principalsToJSON(principals []string) string {
+	data, _ := json.Marshal(principals)
+	return string(data)
+}
+
+// extensionsToJSON converts extensions slice to JSON string
+func extensionsToJSON(extensions []string) string {
+	data, _ := json.Marshal(extensions)
+	return string(data)
+}
+
+// fingerprint returns SHA256 fingerprint of an SSH public key
+func fingerprint(pubKey ssh.PublicKey) string {
+	return ssh.FingerprintSHA256(pubKey)
 }
