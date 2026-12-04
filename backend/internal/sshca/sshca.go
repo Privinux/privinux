@@ -5,14 +5,12 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math/big"
 	"sync/atomic"
 	"time"
 
-	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
 	"gorm.io/gorm"
 
@@ -236,35 +234,4 @@ func getUserCertConfig(username string) (roles []string, ttl time.Duration, exte
 
 	// Default to user config
 	return roles, DefaultRoleTTLConfig["user"].TTL, DefaultRoleTTLConfig["user"].Extensions, []string{username}
-}
-
-// persistCertificateMetadata saves certificate metadata to database
-func persistCertificateMetadata(cert *models.SSHCertificate) error {
-	return db.DB.Create(cert).Error
-}
-
-// getUserID returns the user ID for a username
-func getUserID(username string) uuid.UUID {
-	var user models.User
-	if err := db.DB.Where("username = ?", username).First(&user).Error; err != nil {
-		return uuid.Nil
-	}
-	return user.ID
-}
-
-// principalsToJSON converts principals slice to JSON string
-func principalsToJSON(principals []string) string {
-	data, _ := json.Marshal(principals)
-	return string(data)
-}
-
-// extensionsToJSON converts extensions slice to JSON string
-func extensionsToJSON(extensions []string) string {
-	data, _ := json.Marshal(extensions)
-	return string(data)
-}
-
-// fingerprint returns SHA256 fingerprint of an SSH public key
-func fingerprint(pubKey ssh.PublicKey) string {
-	return ssh.FingerprintSHA256(pubKey)
 }
