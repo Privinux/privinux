@@ -49,7 +49,7 @@ func setupMiddlewareTest(t *testing.T) (*gin.Engine, func()) {
 	}
 	sqlDB, _ := testDB.DB()
 	sqlDB.SetMaxOpenConns(1)
-	if err := testDB.AutoMigrate(&models.User{}, &models.Role{}); err != nil {
+	if err := testDB.AutoMigrate(&models.User{}, &models.Role{}, &models.RevokedToken{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.DB = testDB
