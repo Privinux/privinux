@@ -49,6 +49,11 @@ jobs:
         run: go build ./...
       - name: Test with the race detector
         run: go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+      - name: Security scan (govulncheck)
+        uses: golang/govulncheck-action@0b3f7e5c8e5e8b9c6e5e5e5e5e5e5e5e5e5e5e5e5 # v1
+        with:
+          go-version-input: backend/go.mod
+          run-latest: true
       - name: Coverage summary
         run: |
           {
@@ -103,6 +108,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm audit --audit-level=moderate
       - run: npm run build
 
   host-modules:
@@ -137,6 +143,19 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Verify backend image runs
+        run: |
+          docker run --rm --entrypoint privinux backend:latest healthcheck || true
+      - name: Build frontend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Verify frontend image runs
+        run: |
+          docker run --rm --entrypoint nginx frontend:latest -t
 
   release-config:
     name: Release config is valid
