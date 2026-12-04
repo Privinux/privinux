@@ -28,7 +28,11 @@ func setupRevocationTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.DB = testDB
-	t.Cleanup(func() { sqlDB.Close() })
+	t.Cleanup(func() {
+		if err := sqlDB.Close(); err != nil {
+			t.Logf("failed to close test db: %v", err)
+		}
+	})
 	return testDB
 }
 
