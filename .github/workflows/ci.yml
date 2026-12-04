@@ -103,7 +103,30 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm audit --audit-level=moderate
       - run: npm run build
+
+  e2e:
+    name: E2E Tests (Playwright)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+    needs: [backend, frontend]
 
   host-modules:
     name: Host modules (PAM, NSS compile)
@@ -155,7 +178,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [backend, backend-lint, frontend, host-modules, docker, release-config]
+    needs: [backend, backend-lint, frontend, e2e, host-modules, docker, release-config]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
