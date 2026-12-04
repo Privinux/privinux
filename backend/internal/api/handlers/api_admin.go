@@ -115,6 +115,130 @@ func APIListUsers(c *gin.Context) {
 	c.JSON(http.StatusOK, page)
 }
 
+// AdminUserDetailDTO is one item of GET /api/admin/users/:id.
+type AdminUserDetailDTO struct {
+	ID        string    `json:"id"`
+	Username  string    `json:"username"`
+	Email     string    `json:"email"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Roles     []RoleDTO `json:"roles"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetAdminUser handles GET /api/admin/users/:id.
+func GetAdminUser(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		apiError(c, http.StatusBadRequest, "Invalid user ID")
+		return
+	}
+
+	var user models.User
+	if err := db.DB.Preload("Roles").First(&user, "id = ?", id).Error; err != nil {
+		apiError(c, http.StatusNotFound, "User not found")
+		return
+	}
+
+	c.JSON(http.StatusOK, AdminUserDetailDTO{
+		ID:        user.ID.String(),
+		Username:  user.Username,
+		Email:     user.Email,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
+		Roles:     toRoleDTOs(user.Roles),
+		CreatedAt: user.CreatedAt.UTC(),
+		UpdatedAt: user.UpdatedAt.UTC(),
+	})
+}
+
+// UpdateAdminUser handles PATCH /api/admin/users/:id.
+func UpdateAdminUser(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		apiError(c, http.StatusBadRequest, "Invalid user ID")
+		return
+	}
+
+	var user models.User
+	if err := db.DB.First(&user, "id = ?", id).Error; err != nil {
+		apiError(c, http.StatusNotFound, "User not found")
+		return
+	}
+
+	var req struct {
+		Email     string `json:"email"`
+		FirstName string `json:"first_name"`
+		LastName  string `json:"last_name"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiError(c, http.StatusBadRequest, "Invalid input")
+		return
+	}
+
+	email := strings.TrimSpace(req.Email)
+	if email != "" {
+		// Check uniqueness (case-insensitive, includes soft-deleted)
+		var count int64
+		if err := db.DB.Unscoped().Model(&models.User{}).
+			Where("LOWER(email) = LOWER(?) AND id <> ?", email, user.ID).
+			Count(&count).Error; err != nil {
+			apiError(c, http.StatusInternalServerError, "Error updating user")
+			return
+		}
+		if count > 0 {
+			apiError(c, http.StatusConflict, "Email is already in use")
+			return
+		}
+		user.Email = email
+	}
+
+	user.FirstName = strings.TrimSpace(req.FirstName)
+	user.LastName = strings.TrimSpace(req.LastName)
+
+	if err := db.DB.Model(&user).Select("Email", "FirstName", "LastName", "UpdatedAt").Updates(&user).Error; err != nil {
+		apiError(c, http.StatusInternalServerError, "Error updating user")
+		return
+	}
+
+	c.JSON(http.StatusOK, AdminUserDetailDTO{
+		ID:        user.ID.String(),
+		Username:  user.Username,
+		Email:     user.Email,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
+		Roles:     toRoleDTOs(user.Roles),
+		CreatedAt: user.CreatedAt.UTC(),
+		UpdatedAt: user.UpdatedAt.UTC(),
+	})
+}
+
+// DeleteAdminUser handles DELETE /api/admin/users/:id.
+func DeleteAdminUser(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		apiError(c, http.StatusBadRequest, "Invalid user ID")
+		return
+	}
+
+	var user models.User
+	if err := db.DB.First(&user, "id = ?", id).Error; err != nil {
+		apiError(c, http.StatusNotFound, "User not found")
+		return
+	}
+
+	if err := db.DB.Delete(&user).Error; err != nil {
+		apiError(c, http.StatusInternalServerError, "Error deleting user")
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
 // AuditLogDTO is one item of GET /api/admin/audit.
 type AuditLogDTO struct {
 	ID        string    `json:"id"`
