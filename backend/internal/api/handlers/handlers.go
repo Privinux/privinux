@@ -10,6 +10,13 @@ import (
 	"github.com/privinux/privinux/backend/internal/models"
 )
 
+// jsonError writes a JSON error response.
+func jsonError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
 func Register(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username  string `json:"username"`
@@ -19,26 +26,26 @@ func Register(w http.ResponseWriter, r *http.Request) {
 		LastName  string `json:"last_name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid input", http.StatusBadRequest)
+		jsonError(w, http.StatusBadRequest, "Invalid input")
 		return
 	}
 	user := models.User{Username: req.Username, Email: req.Email, FirstName: req.FirstName, LastName: req.LastName}
 	password := req.Password
 
 	if password == "" {
-		http.Error(w, "Password is required", http.StatusBadRequest)
+		jsonError(w, http.StatusBadRequest, "Password is required")
 		return
 	}
 
 	hashed, err := auth.HashPassword(password)
 	if err != nil {
-		http.Error(w, "Error hashing password", http.StatusInternalServerError)
+		jsonError(w, http.StatusInternalServerError, "Error hashing password")
 		return
 	}
 	user.Password = hashed
 
 	if err := db.DB.Create(&user).Error; err != nil {
-		http.Error(w, "Error creating user", http.StatusInternalServerError)
+		jsonError(w, http.StatusInternalServerError, "Error creating user")
 		return
 	}
 
