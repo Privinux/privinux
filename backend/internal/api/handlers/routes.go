@@ -9,17 +9,23 @@ import (
 func RegisterAPIRoutes(api *gin.RouterGroup) {
 	jwt := middleware.GinJWTMiddleware()
 
-	// Public
-	api.POST("/register", gin.WrapF(Register))
-	api.POST("/login", gin.WrapF(Login))
-	api.POST("/logout", APILogout) // intentionally unauthenticated: must work when already logged out
-	api.POST("/verify-mfa", gin.WrapF(VerifyMFA))
+	// Rate limiter for auth endpoints (5 req/15min per IP)
+	authRateLimit := middleware.NewRateLimiter(middleware.DefaultAuthRateLimiterConfig())
+
+	// Public with rate limiting
+	auth := api.Group("", authRateLimit.Middleware())
+	auth.POST("/register", gin.WrapF(Register))
+	auth.POST("/login", gin.WrapF(Login))
+	auth.POST("/verify-mfa", gin.WrapF(VerifyMFA))
+	auth.POST("/enable-mfa", jwt, gin.WrapF(EnableMFA))
+
+	// Logout is intentionally unauthenticated and not rate limited (must work when already logged out)
+	api.POST("/logout", APILogout)
 
 	// Authenticated (bearer header or session cookie)
 	api.GET("/profile", jwt, GetProfile)
 	api.PUT("/profile", jwt, APIUpdateProfile)
 	api.POST("/ssh-cert", jwt, gin.WrapF(RequestSSHCert))
-	api.POST("/enable-mfa", jwt, gin.WrapF(EnableMFA))
 
 	// Admin-only role management
 	admin := api.Group("", jwt, middleware.RequireAdmin())
