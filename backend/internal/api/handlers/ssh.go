@@ -1,9 +1,9 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
 	"github.com/privinux/privinux/backend/internal/auth"
 	"github.com/privinux/privinux/backend/internal/db"
 	"github.com/privinux/privinux/backend/internal/models"
@@ -12,21 +12,16 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-var caCert, caKey []byte
-
-func init() {
-	var err error
-	caCert, caKey, err = sshca.GenerateCACert()
-	if err != nil {
-		panic("Failed to generate CA cert")
-	}
+// loadCA loads the SSH CA from the database, generating one if needed.
+func loadCA() ([]byte, []byte, error) {
+	return sshca.LoadOrGenerateCA()
 }
 
-func RequestSSHCert(w http.ResponseWriter, r *http.Request) {
+func RequestSSHCert(c *gin.Context) {
 	var userID string
 
 	// Check for JWT token in Authorization header (API)
-	authHeader := r.Header.Get("Authorization")
+	authHeader := c.GetHeader("Authorization")
 	if authHeader != "" {
 		tokenString := authHeader
 		if len(authHeader) > 7 && authHeader[:7] == "Bearer " {
@@ -34,20 +29,20 @@ func RequestSSHCert(w http.ResponseWriter, r *http.Request) {
 		}
 		claims, err := auth.ValidateJWT(tokenString)
 		if err != nil {
-			http.Error(w, "Invalid token", http.StatusUnauthorized)
+			apiError(c, http.StatusUnauthorized, "Invalid token")
 			return
 		}
 		userID = claims.UserID
 	} else {
 		// Check for token in cookie (web session)
-		cookie, err := r.Cookie("token")
+		cookie, err := c.Cookie("token")
 		if err != nil {
-			http.Error(w, "No authentication token", http.StatusUnauthorized)
+			apiError(c, http.StatusUnauthorized, "No authentication token")
 			return
 		}
-		claims, err := auth.ValidateJWT(cookie.Value)
+		claims, err := auth.ValidateJWT(cookie)
 		if err != nil {
-			http.Error(w, "Invalid token", http.StatusUnauthorized)
+			apiError(c, http.StatusUnauthorized, "Invalid token")
 			return
 		}
 		userID = claims.UserID
@@ -55,38 +50,56 @@ func RequestSSHCert(w http.ResponseWriter, r *http.Request) {
 
 	var user models.User
 	if err := db.DB.Where("id = ?", userID).First(&user).Error; err != nil {
-		http.Error(w, "User not found", http.StatusNotFound)
+		apiError(c, http.StatusNotFound, "User not found")
 		return
 	}
 
 	var req struct {
 		PublicKey string `json:"public_key"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid input", http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiError(c, http.StatusBadRequest, "Invalid input")
 		return
 	}
 	publicKey := req.PublicKey
 
 	if publicKey == "" {
-		http.Error(w, "Public key is required", http.StatusBadRequest)
+		apiError(c, http.StatusBadRequest, "Public key is required")
+		return
+	}
+
+	caCert, caKey, err := loadCA()
+	if err != nil {
+		apiError(c, http.StatusInternalServerError, "Error loading SSH CA")
 		return
 	}
 
 	pubKey, _, _, _, err := ssh.ParseAuthorizedKey([]byte(publicKey))
 	if err != nil {
-		http.Error(w, "Invalid public key", http.StatusBadRequest)
+		apiError(c, http.StatusBadRequest, "Invalid public key")
 		return
 	}
 
 	cert, err := sshca.SignUserCert(caCert, caKey, user.Username, pubKey)
 	if err != nil {
-		http.Error(w, "Error signing cert", http.StatusInternalServerError)
+		apiError(c, http.StatusInternalServerError, "Error signing cert")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	c.JSON(http.StatusOK, map[string]string{
 		"certificate": string(cert),
+	})
+}
+
+// GetSSHCA handles GET /api/ssh-ca - returns the CA public key in OpenSSH authorized_keys format.
+func GetSSHCA(c *gin.Context) {
+	pubKeyLine, err := sshca.GetCAPublicKey()
+	if err != nil {
+		apiError(c, http.StatusInternalServerError, "SSH CA not available")
+		return
+	}
+
+	c.JSON(http.StatusOK, map[string]string{
+		"public_key": pubKeyLine,
 	})
 }
