@@ -4,11 +4,19 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/pquerna/otp/totp"
 	"github.com/privinux/privinux/backend/internal/audit"
 	"github.com/privinux/privinux/backend/internal/auth"
 	"github.com/privinux/privinux/backend/internal/db"
 	"github.com/privinux/privinux/backend/internal/models"
 )
+
+// jsonError writes a JSON error response.
+func jsonError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
 
 func Register(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -55,32 +63,67 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		MfaCode  string `json:"mfa_code,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid input", http.StatusBadRequest)
+		jsonError(w, http.StatusBadRequest, "Invalid input")
 		return
 	}
-	username, password := req.Username, req.Password
+	username, password, mfaCode := req.Username, req.Password, req.MfaCode
 
 	if username == "" || password == "" {
-		http.Error(w, "Username and password are required", http.StatusBadRequest)
+		jsonError(w, http.StatusBadRequest, "Username and password are required")
 		return
 	}
 
 	var user models.User
 	if err := db.DB.Where("username = ?", username).First(&user).Error; err != nil {
-		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		jsonError(w, http.StatusUnauthorized, "Invalid credentials")
 		return
 	}
 
 	if !auth.CheckPassword(user.Password, password) {
-		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		jsonError(w, http.StatusUnauthorized, "Invalid credentials")
 		return
+	}
+
+	// Check MFA if enabled
+	if user.MfaEnabled {
+		if mfaCode == "" {
+			jsonError(w, http.StatusUnauthorized, "MFA required")
+			return
+		}
+		// Try TOTP first
+		valid := false
+		if user.TotpSecret != "" {
+			valid = totp.Validate(mfaCode, user.TotpSecret)
+		}
+		// If TOTP failed, try recovery codes
+		if !valid && user.RecoveryCodes != "" {
+			var codes []string
+			if err := json.Unmarshal([]byte(user.RecoveryCodes), &codes); err == nil {
+				for i, code := range codes {
+					if code == mfaCode {
+						valid = true
+						// Remove used recovery code
+						codes = append(codes[:i], codes[i+1:]...)
+						newCodesJSON, _ := json.Marshal(codes)
+						user.RecoveryCodes = string(newCodesJSON)
+						db.DB.Model(&user).Update("recovery_codes", user.RecoveryCodes)
+						break
+					}
+				}
+			}
+		}
+		if !valid {
+			jsonError(w, http.StatusUnauthorized, "Invalid MFA code")
+			return
+		}
 	}
 
 	token, err := auth.GenerateJWT(user.ID.String(), user.Username)
 	if err != nil {
-		http.Error(w, "Error generating token", http.StatusInternalServerError)
+		jsonError(w, http.StatusInternalServerError, "Error generating token")
 		return
 	}
 

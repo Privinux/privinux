@@ -8,16 +8,27 @@ import (
 )
 
 type User struct {
-	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
-	Username  string    `gorm:"uniqueIndex;not null"`
-	Email     string    `gorm:"uniqueIndex;not null"`
-	Password  string    `gorm:"not null"` // Hashed
-	FirstName string
-	LastName  string
-	Roles     []Role `gorm:"many2many:user_roles;"`
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey"`
+	Username      string    `gorm:"uniqueIndex;not null"`
+	Email         string    `gorm:"uniqueIndex;not null"`
+	Password      string    `gorm:"not null"` // Hashed
+	FirstName     string
+	LastName      string
+	Roles         []Role `gorm:"many2many:user_roles;"`
+	TotpSecret    string `gorm:"type:text"` // TOTP secret (encrypted at rest in production)
+	MfaEnabled    bool   `gorm:"default:false"`
+	RecoveryCodes string `gorm:"type:text"` // JSON array of recovery codes
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	DeletedAt     gorm.DeletedAt `gorm:"index"`
+}
+
+// RevokedToken stores a revoked JWT by its JTI (JWT ID) with an expiry.
+// The JTI is the primary key; rows are pruned after expires_at passes.
+type RevokedToken struct {
+	JTI       string    `gorm:"type:uuid;primaryKey"`
+	ExpiresAt time.Time `gorm:"not null;index"`
 	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 
 func (u *User) BeforeCreate(tx *gorm.DB) error {
