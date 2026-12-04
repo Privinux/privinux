@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  privinux:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgres://privinux:privinux@db:5432/privinux
+      - JWT_SECRET=${JWT_SECRET:-$(openssl rand -base64 48)}
+    depends_on:
+      - db
+    networks:
+      - e2e-network
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=privinux
+      - POSTGRES_PASSWORD=privinux
+      - POSTGRES_DB=privinux
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - e2e-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U privinux"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  sshd:
+    build:
+      context: .
+      dockerfile: Dockerfile.sshd
+    ports:
+      - "2222:22"
+    environment:
+      - PRIVINUX_URL=http://privinux:8080
+    depends_on:
+      - privinux
+    networks:
+      - e2e-network
+    volumes:
+      - ./test/sshd_config:/etc/ssh/sshd_config:ro
+      - ./test/authorized_principals:/etc/ssh/authorized_principals:ro
+
+  e2e-test:
+    build:
+      context: .
+      dockerfile: Dockerfile.e2e
+    environment:
+      - PRIVINUX_URL=http://privinux:8080
+      - SSHD_HOST=sshd
+      - SSHD_PORT=22
+    depends_on:
+      - privinux
+      - sshd
+    networks:
+      - e2e-network
+
+volumes:
+  postgres_data:
+
+networks:
+  e2e-network:
+    driver: bridge

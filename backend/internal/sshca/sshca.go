@@ -6,10 +6,16 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"time"
 
 	"golang.org/x/crypto/ssh"
+)
+
+var (
+	ErrInvalidCAPEM    = fmt.Errorf("invalid CA PEM")
+	ErrInvalidCAKeyPEM = fmt.Errorf("invalid CA key PEM")
 )
 
 func GenerateCACert() ([]byte, []byte, error) {
@@ -42,20 +48,30 @@ func GenerateCACert() ([]byte, []byte, error) {
 }
 
 func SignUserCert(caCert, caKey []byte, username string, pubKey ssh.PublicKey) ([]byte, error) {
-	// Parse CA
+	// Parse CA certificate
 	caBlock, _ := pem.Decode(caCert)
+	if caBlock == nil || caBlock.Type != "CERTIFICATE" {
+		return nil, ErrInvalidCAPEM
+	}
 	_, err := x509.ParseCertificate(caBlock.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("parse CA certificate: %w", err)
+	}
 
+	// Parse CA private key
 	keyBlock, _ := pem.Decode(caKey)
+	if keyBlock == nil || keyBlock.Type != "RSA PRIVATE KEY" {
+		return nil, ErrInvalidCAKeyPEM
+	}
 	caKeyParsed, err := x509.ParsePKCS1PrivateKey(keyBlock.Bytes)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parse CA private key: %w", err)
 	}
 
 	// Create signer
 	signer, err := ssh.NewSignerFromKey(caKeyParsed)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create SSH signer: %w", err)
 	}
 
 	// Create user cert
@@ -72,7 +88,7 @@ func SignUserCert(caCert, caKey []byte, username string, pubKey ssh.PublicKey) (
 
 	err = template.SignCert(rand.Reader, signer)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("sign user certificate: %w", err)
 	}
 
 	return ssh.MarshalAuthorizedKey(&template), nil

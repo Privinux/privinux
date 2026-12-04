@@ -1,0 +1,60 @@
+# SSH daemon configuration for Privinux E2E testing
+
+Port 22
+AddressFamily any
+ListenAddress 0.0.0.0
+
+# Host keys
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ecdsa_key
+HostKey /etc/ssh/ssh_host_ed25519_key
+
+# Logging
+SyslogFacility AUTH
+LogLevel DEBUG3
+
+# Authentication
+LoginGraceTime 2m
+PermitRootLogin no
+StrictModes yes
+MaxAuthTries 6
+MaxSessions 10
+
+# Public key authentication
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+
+# SSH Certificate Authority
+TrustedUserCAKeys /etc/ssh/trusted_user_ca_keys.pub
+AuthorizedPrincipalsFile /etc/ssh/authorized_principals
+
+# Disable password authentication
+PasswordAuthentication no
+ChallengeResponseAuthentication no
+UsePAM no
+
+# Kerberos/GSSAPI
+GSSAPIAuthentication no
+KerberosAuthentication no
+
+# X11 forwarding
+X11Forwarding no
+
+# Print motd
+PrintMotd no
+
+# Client alive
+ClientAliveInterval 300
+ClientAliveCountMax 2
+
+# Keep connections alive
+TCPKeepAlive yes
+
+# Compression
+Compression delayed
+
+# Subsystems
+Subsystem sftp /usr/lib/ssh/sftp-server
+
+# Allow specific users
+AllowUsers testuser
