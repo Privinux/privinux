@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database
+  db:
+    image: postgres:16-alpine
+    container_name: privinux-db
+    environment:
+      POSTGRES_USER: ${DB_USER:-privinux}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-privinux}
+      POSTGRES_DB: ${DB_NAME:-privinux}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-privinux}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - privinux-network
+    restart: unless-stopped
+
+  # Backend API server
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: privinux-backend
+    environment:
+      - DATABASE_URL=postgres://${DB_USER:-privinux}:${DB_PASSWORD:-privinux}@db:5432/${DB_NAME:-privinux}?sslmode=disable
+      - JWT_SECRET=${JWT_SECRET}
+      - LISTEN_ADDR=0.0.0.0
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "privinux", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - privinux-network
+    restart: unless-stopped
+
+  # Frontend (React + Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: privinux-frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend
+    networks:
+      - privinux-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  privinux-network:
+    driver: bridge
