@@ -1,11 +1,13 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/privinux/privinux/backend/internal/auth"
 	"github.com/privinux/privinux/backend/internal/db"
 	"github.com/privinux/privinux/backend/internal/models"
@@ -127,6 +129,19 @@ func APIUpdateProfile(c *gin.Context) {
 // APILogout handles POST /api/logout. It does not require authentication, so it also
 // works when the user is already logged out.
 func APILogout(c *gin.Context) {
+	// Attempt to revoke the token if present
+	if tokenString := auth.TokenFromRequest(c.Request); tokenString != "" {
+		// Parse token to get JTI without full validation (we just need the ID)
+		parser := jwt.NewParser(jwt.WithoutClaimsValidation())
+		claims := &auth.Claims{}
+		if _, _, err := parser.ParseUnverified(tokenString, claims); err == nil && claims.ID != "" {
+			// Revoke with the token's natural expiry
+			if err := auth.RevokeToken(claims.ID, claims.ExpiresAt.Time); err != nil {
+				// Log but don't fail the logout - cookie is still cleared
+				log.Printf("failed to revoke token %s: %v", claims.ID, err)
+			}
+		}
+	}
 	auth.ClearAuthCookie(c.Writer, c.Request)
 	c.Status(http.StatusNoContent)
 }

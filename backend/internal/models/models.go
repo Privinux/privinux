@@ -20,6 +20,14 @@ type User struct {
 	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 
+// RevokedToken stores a revoked JWT by its JTI (JWT ID) with an expiry.
+// The JTI is the primary key; rows are pruned after expires_at passes.
+type RevokedToken struct {
+	JTI       string    `gorm:"type:uuid;primaryKey"`
+	ExpiresAt time.Time `gorm:"not null;index"`
+	CreatedAt time.Time
+}
+
 func (u *User) BeforeCreate(tx *gorm.DB) error {
 	if u.ID == uuid.Nil {
 		u.ID = uuid.New()
