@@ -35,7 +35,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 	sqlDB.SetMaxOpenConns(1)
-	if err := gdb.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}); err != nil {
+	if err := gdb.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}, &models.RevokedToken{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.DB = gdb

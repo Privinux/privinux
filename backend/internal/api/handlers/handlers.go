@@ -10,6 +10,13 @@ import (
 	"github.com/privinux/privinux/backend/internal/models"
 )
 
+// jsonError writes a JSON error response.
+func jsonError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
 func Register(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username  string `json:"username"`

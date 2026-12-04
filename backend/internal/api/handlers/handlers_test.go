@@ -52,7 +52,7 @@ func setup(t *testing.T) *gin.Engine {
 		t.Fatal(err)
 	}
 	sqlDB.SetMaxOpenConns(1) // each connection to :memory: is its own database
-	if err := testDB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}); err != nil {
+	if err := testDB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}, &models.RevokedToken{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.DB = testDB

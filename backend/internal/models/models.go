@@ -58,3 +58,52 @@ func (p *Policy) BeforeCreate(tx *gorm.DB) error {
 	}
 	return nil
 }
+
+// SSHCA stores the SSH Certificate Authority keypair.
+// There should only be one record (singleton pattern).
+type SSHCA struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
+	CertPEM   string    `gorm:"type:text;not null"`
+	KeyPEM    string    `gorm:"type:text;not null"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (s *SSHCA) BeforeCreate(tx *gorm.DB) error {
+	if s.ID == uuid.Nil {
+		s.ID = uuid.New()
+	}
+	return nil
+}
+
+// SSHCertificate stores metadata about an issued SSH certificate.
+// Used for /overview display and future KRL revocation.
+type SSHCertificate struct {
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID      uuid.UUID `gorm:"type:uuid;not null;index"`
+	Serial      uint64    `gorm:"not null;uniqueIndex"`
+	KeyID       string    `gorm:"not null"`  // username
+	Principals  string    `gorm:"type:text"` // JSON array of principals
+	Extensions  string    `gorm:"type:text"` // JSON array of extensions
+	ValidAfter  time.Time `gorm:"not null"`
+	ValidBefore time.Time `gorm:"not null;index"`
+	PublicKeyFP string    `gorm:"not null"` // SHA256 fingerprint of the public key
+	Revoked     bool      `gorm:"default:false"`
+	RevokedAt   *time.Time
+	CreatedAt   time.Time
+}
+
+func (s *SSHCertificate) BeforeCreate(tx *gorm.DB) error {
+	if s.ID == uuid.Nil {
+		s.ID = uuid.New()
+	}
+	return nil
+}
+
+// RevokedToken stores a revoked JWT by its JTI (JWT ID) with an expiry.
+// The JTI is the primary key; rows are pruned after expires_at passes.
+type RevokedToken struct {
+	JTI       string    `gorm:"type:uuid;primaryKey"`
+	ExpiresAt time.Time `gorm:"not null;index"`
+	CreatedAt time.Time
+}
