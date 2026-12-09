@@ -14,11 +14,12 @@ func RegisterAPIRoutes(api *gin.RouterGroup) {
 	api.POST("/login", gin.WrapF(Login))
 	api.POST("/logout", APILogout) // intentionally unauthenticated: must work when already logged out
 	api.POST("/verify-mfa", gin.WrapF(VerifyMFA))
+	api.GET("/ssh-ca", GetSSHCA) // public endpoint for sshd TrustedUserCAKeys
 
 	// Authenticated (bearer header or session cookie)
 	api.GET("/profile", jwt, GetProfile)
 	api.PUT("/profile", jwt, APIUpdateProfile)
-	api.POST("/ssh-cert", jwt, gin.WrapF(RequestSSHCert))
+	api.POST("/ssh-cert", jwt, RequestSSHCert)
 	api.POST("/enable-mfa", jwt, gin.WrapF(EnableMFA))
 
 	// Admin-only role management
