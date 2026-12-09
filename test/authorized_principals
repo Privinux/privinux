@@ -1,0 +1,9 @@
+# Authorized principals for SSH certificate authentication
+# One principal per line
+# This file maps certificate principals to system users
+
+# Format: principal user
+# The principal in the certificate must match one of these lines
+# The user after the principal is the system user to log in as
+
+* testuser

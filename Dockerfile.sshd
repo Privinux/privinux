@@ -1,0 +1,25 @@
+FROM alpine:3.19
+
+# Install OpenSSH server and curl for fetching CA
+RUN apk add --no-cache openssh-server curl
+
+# Create sshd directory
+RUN mkdir -p /etc/ssh /var/run/sshd
+
+# Copy custom sshd config
+COPY test/sshd_config /etc/ssh/sshd_config
+
+# Create authorized_principals file (will be populated at runtime)
+RUN touch /etc/ssh/authorized_principals
+
+# Generate host keys if they don't exist
+RUN ssh-keygen -A
+
+# Create test user
+RUN adduser -D -s /bin/sh testuser
+
+# Expose SSH port
+EXPOSE 22
+
+# Start sshd
+CMD ["/usr/sbin/sshd", "-D", "-e"]
