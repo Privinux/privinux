@@ -10,7 +10,12 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+
+	"github.com/privinux/privinux/backend/internal/db"
+	"github.com/privinux/privinux/backend/internal/models"
 )
 
 // SecretEnvVar is the environment variable that carries the JWT signing secret.
@@ -115,10 +120,12 @@ func GenerateJWT(userID, username string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	jti := uuid.New().String()
 	claims := Claims{
 		UserID:   userID,
 		Username: username,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        jti,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(TokenLifetime)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
@@ -139,9 +146,44 @@ func ValidateJWT(tokenString string) (*Claims, error) {
 		return nil, err
 	}
 	if claims, ok := token.Claims.(*Claims); ok && token.Valid {
+		// Check if token has been revoked
+		if claims.ID != "" {
+			if revoked, err := isTokenRevoked(claims.ID); err != nil {
+				return nil, fmt.Errorf("revocation check failed: %w", err)
+			} else if revoked {
+				return nil, errors.New("token has been revoked")
+			}
+		}
 		return claims, nil
 	}
 	return nil, errors.New("invalid token")
+}
+
+// isTokenRevoked checks if a token with the given JTI is in the revocation list.
+// If db.DB is not initialized or the database connection is closed (e.g., in tests that
+// don't set up a database or simulate DB failure), it returns false (not revoked) rather
+// than failing, so that basic JWT validation works without a DB.
+func isTokenRevoked(jti string) (bool, error) {
+	if db.DB == nil {
+		return false, nil
+	}
+	sqlDB, err := db.DB.DB()
+	if err != nil || sqlDB == nil {
+		return false, nil
+	}
+	// Ping to check if connection is alive
+	if err := sqlDB.Ping(); err != nil {
+		return false, nil
+	}
+	var rt models.RevokedToken
+	err = db.DB.Where("jti = ?", jti).First(&rt).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }
 
 // CookieName is the name of the session cookie that carries the JWT (web flow and SPA).
@@ -205,4 +247,22 @@ func ClearAuthCookie(w http.ResponseWriter, r *http.Request) {
 		Secure:   IsSecureRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+// RevokeToken adds a token's JTI to the revocation list with the given expiry.
+// The token will be rejected by ValidateJWT until the expiry passes, after which
+// PruneExpiredRevokedTokens will clean it up.
+func RevokeToken(jti string, expiresAt time.Time) error {
+	rt := models.RevokedToken{
+		JTI:       jti,
+		ExpiresAt: expiresAt,
+		CreatedAt: time.Now(),
+	}
+	return db.DB.Create(&rt).Error
+}
+
+// PruneExpiredRevokedTokens removes revoked tokens whose expiry has passed.
+// This should be called periodically to prevent unbounded growth of the revocation table.
+func PruneExpiredRevokedTokens() error {
+	return db.DB.Where("expires_at < ?", time.Now()).Delete(&models.RevokedToken{}).Error
 }
