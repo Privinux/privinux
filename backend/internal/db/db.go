@@ -31,7 +31,7 @@ func InitDB(dsn string) {
 	}
 
 	// Auto-migrate
-	if err := DB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}); err != nil {
+	if err := DB.AutoMigrate(&models.User{}, &models.Role{}, &models.Policy{}, &models.AuditLog{}, &models.RevokedToken{}, &models.SSHCA{}); err != nil {
 		log.Fatal("Failed to migrate database:", err)
 	}
 }
